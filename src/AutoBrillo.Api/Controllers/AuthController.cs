@@ -101,6 +101,8 @@ public class AuthController(IUserRepository usuarios, IRolRepository roles, Pass
             new(ClaimTypes.Name, usuario.Nombre)
         };
         claims.AddRange(usuario.Roles.Select(rol => new Claim(ClaimTypes.Role, rol.Descripcion)));
+        if (usuario.Id_Personas is int idPersona)
+            claims.Add(new Claim(AutoBrillo.Api.Seguridad.ExtensionesUsuario.ClaimPersona, idPersona.ToString()));
 
         var token = new JwtSecurityToken(issuer, audience, claims, expires: DateTime.UtcNow.AddHours(8), signingCredentials: credenciales);
         return new JwtSecurityTokenHandler().WriteToken(token);

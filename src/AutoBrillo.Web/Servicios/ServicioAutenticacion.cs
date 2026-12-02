@@ -12,6 +12,7 @@ public static class RolesPantalla
     public const string Supervisor = "Supervisor";
     public const string Caja = "Caja";
     public const string Stock = "Stock";
+    public const string Funcionario = "Funcionario";
 }
 
 /// <summary>

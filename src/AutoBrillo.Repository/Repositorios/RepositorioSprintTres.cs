@@ -19,7 +19,11 @@ public interface IRepositorioSprintTres
     Task<decimal> ObtenerPorcentajeAsync(CancellationToken ct);
     Task GuardarPorcentajeAsync(decimal porcentaje, int usuario, CancellationToken ct);
     Task<List<Comision>> ObtenerComisionesAsync(CancellationToken ct);
+    Task<ActividadPropia> ConsultarActividadPropiaAsync(int idPersona, DateTime? desde, DateTime? hasta, CancellationToken ct);
 }
+
+/// <summary>Lavados y comisiones de una sola persona. La persona la resuelve la API, no el cliente.</summary>
+public sealed record ActividadPropia(List<Lavado> Lavados, List<Comision> Comisiones, decimal TotalNoAnuladas);
 
 public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo operativo) : IRepositorioSprintTres
 {
@@ -212,4 +216,33 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await db.SaveChangesAsync(ct);
     }
     public Task<List<Comision>> ObtenerComisionesAsync(CancellationToken ct) => db.Comisiones.AsNoTracking().Include(x => x.Persona).Include(x => x.Venta).OrderByDescending(x => x.Id_Comisiones).ToListAsync(ct);
+
+    public async Task<ActividadPropia> ConsultarActividadPropiaAsync(int idPersona, DateTime? desde, DateTime? hasta, CancellationToken ct)
+    {
+        var diaDesde = Dia(desde);
+        var diaHasta = Dia(hasta);
+        if (diaDesde is not null && diaHasta is not null && diaHasta < diaDesde)
+            throw new ReglaNegocioException("La fecha hasta no puede ser anterior a la fecha desde.");
+
+        var lavados = await db.Lavados.AsNoTracking()
+            .Include(x => x.Vehiculo)
+            .Include(x => x.Servicios).ThenInclude(x => x.Producto)
+            .Where(x => x.Participantes.Any(p => p.Id_Personas == idPersona))
+            .OrderByDescending(x => x.Fecha)
+            .ToListAsync(ct);
+
+        var comisiones = db.Comisiones.AsNoTracking().Include(x => x.Venta).Where(x => x.Id_Personas == idPersona);
+        if (diaDesde is not null) comisiones = comisiones.Where(x => x.Venta!.Fecha >= diaDesde);
+        if (diaHasta is not null)
+        {
+            var fin = diaHasta.Value.AddDays(1);
+            comisiones = comisiones.Where(x => x.Venta!.Fecha < fin);
+        }
+
+        var lista = await comisiones.OrderByDescending(x => x.Venta!.Fecha).ThenByDescending(x => x.Id_Comisiones).ToListAsync(ct);
+        return new ActividadPropia(lavados, lista, lista.Where(x => !x.Anulada).Sum(x => x.Importe));
+    }
+
+    private static DateTime? Dia(DateTime? fecha) =>
+        fecha is null ? null : ServicioOperativo.NormalizarFecha(fecha.Value).Date;
 }

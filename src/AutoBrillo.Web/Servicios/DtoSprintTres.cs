@@ -15,3 +15,13 @@ public class VentaSprintDto
 }
 public class ComisionesSprintDto { public decimal Porcentaje { get; set; } public List<ComisionSprintDto> Items { get; set; } = []; }
 public class ComisionSprintDto { public int Id_Ventas { get; set; } public string Funcionario { get; set; } = ""; public decimal PorcentajeAplicado { get; set; } public decimal Importe { get; set; } public bool Anulada { get; set; } }
+public class MiActividadDto
+{
+    public bool Vinculado { get; set; }
+    public string? Mensaje { get; set; }
+    public decimal Total { get; set; }
+    public List<MiLavadoDto> Lavados { get; set; } = [];
+    public List<MiComisionDto> Comisiones { get; set; } = [];
+}
+public class MiLavadoDto { public DateTime Fecha { get; set; } public string Vehiculo { get; set; } = ""; public string Servicios { get; set; } = ""; public string Estado { get; set; } = ""; }
+public class MiComisionDto { public int Id_Ventas { get; set; } public decimal PorcentajeAplicado { get; set; } public decimal Importe { get; set; } public bool Anulada { get; set; } }

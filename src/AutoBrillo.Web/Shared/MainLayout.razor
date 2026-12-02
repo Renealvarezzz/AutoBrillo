@@ -53,6 +53,16 @@ else
                                 <p>Inicio</p>
                             </NavLink>
                         </li>
+                        @if (esFuncionario)
+                        {
+                            <li class="nav-header">MI TRABAJO</li>
+                            <li class="nav-item">
+                                <NavLink href="mi-actividad" class="nav-link" Match="NavLinkMatch.All">
+                                    <i class="nav-icon bi bi-person-workspace" aria-hidden="true"></i>
+                                    <p>Mis lavados</p>
+                                </NavLink>
+                            </li>
+                        }
                         @if (esOperacion)
                         {
                             <li class="nav-header">OPERACIÓN</li>

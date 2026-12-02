@@ -8,7 +8,7 @@ Salvo `/health`, `/health/base-datos` y `POST /api/auth/login`, hace falta:
 Authorization: Bearer TOKEN_JWT
 ```
 
-El token dura 8 horas. Trae el identificador, el nombre y los roles. Si el usuario pasa a inactivo, el token deja de aceptarse.
+El token dura 8 horas. Trae el identificador, el nombre y los roles. Si el usuario pasa a inactivo, el token deja de aceptarse. En cada solicitud la API agrega el claim `id_persona` con la persona vinculada en `usuarios.Id_Personas`. Ese dato no se acepta como parámetro.
 
 Una `ReglaNegocioException` se convierte en `400` con `{ "mensaje": "..." }`. No se documentan aquí todas las frases: salen del código de la regla que falló.
 
@@ -21,6 +21,7 @@ Las tablas y el orden de las migraciones están en [Módulos, tablas y migracion
 | `Administrador` | Todas las rutas, incluidas altas, anulaciones, precios y comisiones. |
 | `Supervisor`, `Caja` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Registrar ventas y cobros. |
 | `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. |
+| `Funcionario` | Ver sus propios lavados y comisiones. No ve los de otra persona, no ve ventas y no termina ni edita lavados. |
 
 Anular una compra, un lavado o una venta, y cambiar precios o comisiones, queda en `Administrador`.
 
@@ -308,9 +309,29 @@ Cobro:
 { "medioPago": "Efectivo", "importe": 50000 }
 ```
 
+## Mi actividad
+
+Solo `Funcionario`. `GET /api/mi-actividad` devuelve los lavados en los que participa la persona vinculada al usuario y sus comisiones. La persona sale del claim `id_persona`, que la API completa al validar el token. No hay parámetro de persona.
+
+Si el usuario no tiene persona vinculada, la respuesta trae `vinculado: false`, un mensaje y listas vacías. No se consultan datos.
+
+Filtro opcional de comisiones por la fecha de la venta (`ventas.Fecha`), inclusive: `?desde=2026-03-01&hasta=2026-03-31`. Los lavados no se filtran por fecha. `total` suma las comisiones no anuladas del filtro.
+
+```json
+{
+  "vinculado": true,
+  "mensaje": null,
+  "total": 16500,
+  "lavados": [{ "fecha": "2026-03-02T09:00:00", "vehiculo": "XYZ999", "servicios": "Lavado completo, Cera", "estado": "Registrado" }],
+  "comisiones": [{ "id_Ventas": 4, "porcentajeAplicado": 30, "importe": 16500, "anulada": false }]
+}
+```
+
+Después de aplicar la migración que renombra el rol, el funcionario tiene que volver a iniciar sesión para que el token traiga `Funcionario`.
+
 ## Comisiones
 
-Solo `Administrador`.
+Solo `Administrador`. La consulta del funcionario no reemplaza esta pantalla: aquí se ve el historial de todos y se cambia el porcentaje.
 
 | Método | Ruta | Acción |
 |---|---|---|
