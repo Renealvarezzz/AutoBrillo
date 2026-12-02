@@ -80,7 +80,7 @@ En la pantalla, los tipos de persona se eligen con una lista siempre visible de 
 
 `usuarios` guarda `Nombre` único, `Password` (solo hash BCrypt), `Activo` y, en forma opcional, `Id_Personas`. Un usuario inactivo no inicia sesión. La relación con `roles` es N:M mediante `usuarios_roles`.
 
-Roles iniciales: `Administrador`, `Funcionarios`, `Caja`, `Stock` y `Supervisor`. La API autoriza con `Administrador`, `Supervisor`, `Caja` y `Stock`.
+Roles iniciales: `Administrador`, `Funcionario`, `Caja`, `Stock` y `Supervisor`. La migración `20261202090000_renombrar_rol_funcionario.sql` pasa el rol `Funcionarios` a `Funcionario`. La API autoriza con `Administrador`, `Supervisor`, `Caja`, `Stock` y `Funcionario`.
 
 `POST /api/auth/register` exige un administrador ya autenticado y asigna el rol `Administrador` al usuario nuevo. Otros roles se cargan por el ABM `/api/usuarios`.
 
@@ -151,7 +151,7 @@ Al cargar un precio distinto, la fila anterior pasa a `Vigente = false` y se ins
 
 ## Migraciones
 
-Hay 19 archivos en `supabase/migrations`. Se ejecutan en el SQL Editor de Supabase, en este orden, antes de desplegar la API que los necesita. No se aplican con la CLI. El historial de migraciones de Supabase queda vacío y la integración de GitHub está desconectada a propósito.
+Hay 20 archivos en `supabase/migrations`. Se ejecutan en el SQL Editor de Supabase, en este orden, antes de desplegar la API que los necesita. No se aplican con la CLI. El historial de migraciones de Supabase queda vacío y la integración de GitHub está desconectada a propósito.
 
 1. `20260906010000_crear_usuarios.sql` — tabla `usuarios` y RLS.
 2. `20260912230000_agregar_roles_y_usuario_rol.sql` — `roles`, datos iniciales y un rol temporal en el usuario.
@@ -172,6 +172,7 @@ Hay 19 archivos en `supabase/migrations`. Se ejecutan en el SQL Editor de Supaba
 17. `20261112010000_sprint3_lavados_ventas_comisiones.sql` — lavados, ventas, cobros, comisiones y su RLS.
 18. `20261125180000_historial_precios_vigentes.sql` — columna `Vigente` y el índice de una fila vigente.
 19. `20261125180100_venta_activa_por_lavado_y_patentes.sql` — una venta activa por lavado y patentes comparables.
+20. `20261202090000_renombrar_rol_funcionario.sql` — el rol `Funcionarios` pasa a llamarse `Funcionario`.
 
 `supabase/scripts/opcional_reconciliar_stock.sql` no es una migración. Es un script aparte para reconciliar stock si hiciera falta; no forma parte del orden anterior.
 

@@ -55,8 +55,9 @@ Roles usados por la API:
 | `Administrador` | Todo el sistema, altas de usuarios, anulaciones, precios y comisiones. |
 | `Supervisor` y `Caja` | Lavados, ventas y cobros. Leen vehículos, personas y productos. No anulan. |
 | `Stock` | Compras, movimientos de stock y lectura de personas y productos. |
+| `Funcionario` | Sus lavados y sus comisiones. La persona sale de la cuenta, no de un parámetro. |
 
-El token dura 8 horas e incluye el identificador, el nombre y los roles. En cada solicitud autenticada la API vuelve a leer el usuario: si está inactivo, el token deja de servir.
+El token dura 8 horas e incluye el identificador, el nombre y los roles. En cada solicitud autenticada la API vuelve a leer el usuario: si está inactivo, el token deja de servir. En esa misma lectura agrega el claim `id_persona` cuando la cuenta tiene una persona vinculada.
 
 ### AutoBrillo.Web
 
@@ -69,11 +70,11 @@ La interfaz usa copias locales, declaradas en `wwwroot/index.html`:
 - El componente `Shared/TablaDatos.razor` inicializa DataTables sobre los listados (`wwwroot/js/tablas.js`) sin romper los `@onclick` de Blazor.
 - Los tipos de persona y de producto, y los adicionales y funcionarios de un lavado, se marcan con casillas siempre visibles. La columna Acciones usa botones compactos en una sola línea. La convención está en [guia-interfaz.md](guia-interfaz.md).
 
-Pantallas: `Login`, `Inicio`, `Usuarios`, `Roles`, `Personas`, `Vehiculos`, `Productos`, `Servicios`, `Inventario`, `Compras`, `Lavados`, `Ventas` y `Comisiones`. El menú de `MainLayout` cambia según el rol.
+Pantallas: `Login`, `Inicio`, `Usuarios`, `Roles`, `Personas`, `Vehiculos`, `Productos`, `Servicios`, `Inventario`, `Compras`, `Lavados`, `Ventas`, `Comisiones` y `MiActividad` (mis lavados, solo el rol `Funcionario`). El menú de `MainLayout` cambia según el rol.
 
 ### Pruebas
 
-`tests/AutoBrillo.Web.Tests` es un proyecto xUnit con 100 pruebas. Cubre reglas, seguridad de roles, RLS declarado en las migraciones y comportamiento de pantallas y repositorios. El workflow `.github/workflows/build-test.yml` ejecuta `dotnet build` y `dotnet test`.
+`tests/AutoBrillo.Web.Tests` es un proyecto xUnit con 106 pruebas. Cubre reglas, seguridad de roles, RLS declarado en las migraciones y comportamiento de pantallas y repositorios. El workflow `.github/workflows/build-test.yml` ejecuta `dotnet build` y `dotnet test`.
 
 ## Recorrido de una solicitud
 

@@ -1,0 +1,85 @@
+@page "/mi-actividad"
+@inherits PaginaOperativa
+<PageTitle>Mis lavados | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">MI TRABAJO</p>
+        <h1>Mis lavados y comisiones</h1>
+        @if (!vinculado)
+        {
+            <p role="alert">@mensajeVinculo</p>
+        }
+        else
+        {
+            <h2>Lavados</h2>
+            <TablaDatos Id="tabla-mis-lavados" Datos="lavados">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Vehículo</th>
+                        <th>Servicios</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var lavado in lavados)
+                    {
+                        <tr>
+                            <td data-order="@lavado.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(lavado.Fecha)</td>
+                            <td>@lavado.Vehiculo</td>
+                            <td>@lavado.Servicios</td>
+                            <td>@lavado.Estado</td>
+                        </tr>
+                    }
+                </tbody>
+            </TablaDatos>
+
+            <h2>Comisiones</h2>
+            <div class="grilla-campos">
+                <div class="campo-abm">
+                    <label for="comision-desde">Desde</label>
+                    <input id="comision-desde" type="date" @bind="desde" />
+                </div>
+                <div class="campo-abm">
+                    <label for="comision-hasta">Hasta</label>
+                    <input id="comision-hasta" type="date" @bind="hasta" />
+                </div>
+            </div>
+            <div class="acciones-formulario">
+                <button type="button" class="btn btn-primary" @onclick="Filtrar">Filtrar</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="LimpiarFiltro">Quitar filtro</button>
+            </div>
+            <p>Total de comisiones no anuladas: <strong>@Gs(total)</strong></p>
+            <TablaDatos Id="tabla-mis-comisiones" Datos="comisiones">
+                <thead>
+                    <tr>
+                        <th>Venta</th>
+                        <th>Porcentaje</th>
+                        <th>Importe</th>
+                        <th>Anulada</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var comision in comisiones)
+                    {
+                        <tr>
+                            <td>#@comision.Id_Ventas</td>
+                            <td data-order="@comision.PorcentajeAplicado.ToString(System.Globalization.CultureInfo.InvariantCulture)">@comision.PorcentajeAplicado.ToString("0.##") %</td>
+                            <td data-order="@comision.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(comision.Importe)</td>
+                            <td>@(comision.Anulada ? "Anulada" : "Vigente")</td>
+                        </tr>
+                    }
+                </tbody>
+            </TablaDatos>
+        }
+    </div>
+}

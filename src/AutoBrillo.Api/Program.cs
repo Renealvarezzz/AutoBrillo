@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using AutoBrillo.Api.Seguridad;
 using AutoBrillo.Repository.Datos;
 using AutoBrillo.Repository.Repositorios;
 using AutoBrillo.Repository.Seguridad;
@@ -85,7 +86,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
                 var repositorio = contexto.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
                 var usuario = await repositorio.ObtenerPorIdAsync(idUsuario, contexto.HttpContext.RequestAborted);
                 if (usuario is null || !usuario.Activo)
+                {
                     contexto.Fail("El usuario no está habilitado.");
+                    return;
+                }
+
+                // La persona se toma de la cuenta, no del token ni de un parámetro del cliente.
+                if (contexto.Principal?.Identity is ClaimsIdentity identidad)
+                {
+                    foreach (var anterior in identidad.FindAll(ExtensionesUsuario.ClaimPersona).ToList())
+                        identidad.RemoveClaim(anterior);
+                    if (usuario.Id_Personas is int idPersona)
+                        identidad.AddClaim(new Claim(ExtensionesUsuario.ClaimPersona, idPersona.ToString()));
+                }
             }
             catch
             {

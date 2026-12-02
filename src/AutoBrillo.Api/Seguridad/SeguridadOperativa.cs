@@ -10,6 +10,7 @@ namespace AutoBrillo.Api.Seguridad;
 /// Administrador: todo, incluidas anulaciones, comisiones y el ABM.
 /// Supervisor y Caja: lavados (alta, edición y cierre), ventas y cobros. No anulan.
 /// Stock: compras, inventario y la lectura de personas y productos que esas pantallas necesitan.
+/// Funcionario: solo sus lavados y comisiones. No opera la caja ni registra lavados.
 /// </summary>
 public static class RolesAutoBrillo
 {
@@ -17,6 +18,7 @@ public static class RolesAutoBrillo
     public const string Supervisor = "Supervisor";
     public const string Caja = "Caja";
     public const string Stock = "Stock";
+    public const string Funcionario = "Funcionario";
     public const string AdminStock = "Administrador,Stock";
     public const string Operacion = "Administrador,Supervisor,Caja";
     public const string LecturaCatalogo = "Administrador,Supervisor,Caja,Stock";
@@ -24,8 +26,15 @@ public static class RolesAutoBrillo
 
 public static class ExtensionesUsuario
 {
+    /// <summary>Claim con la persona vinculada al usuario. Lo agrega la API al validar el token; no viaja en la solicitud.</summary>
+    public const string ClaimPersona = "id_persona";
+
     public static int IdUsuario(this ClaimsPrincipal usuario) =>
         int.TryParse(usuario.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : throw new UnauthorizedAccessException();
+
+    /// <summary>Persona del usuario autenticado, o null si la cuenta no está vinculada.</summary>
+    public static int? IdPersona(this ClaimsPrincipal usuario) =>
+        int.TryParse(usuario.FindFirstValue(ClaimPersona), out var id) && id > 0 ? id : null;
 }
 
 /// <summary>Convierte una ReglaNegocioException en 400 { mensaje } para que la web muestre el motivo.</summary>
