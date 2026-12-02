@@ -24,7 +24,15 @@ public interface IRepositorioSprintTres
     Task<Caja> AbrirCajaAsync(decimal montoInicial, int usuario, CancellationToken ct);
     Task RegistrarMovimientoCajaAsync(string tipo, string concepto, decimal importe, string medio, int usuario, CancellationToken ct);
     Task<Caja> CerrarCajaAsync(int usuario, CancellationToken ct);
+    Task<AgendaReservas> ObtenerReservasAsync(DateTime? fecha, string? estado, CancellationToken ct);
+    Task<Reserva> RegistrarReservaAsync(Reserva reserva, int usuario, CancellationToken ct);
+    Task<Reserva> ActualizarReservaAsync(int id, Reserva entrada, CancellationToken ct);
+    Task<Reserva> MarcarReservaAtendidaAsync(int id, CancellationToken ct);
 }
+
+/// <summary>Agenda de un día, con la hora del servidor y el lavado vinculado si existe.</summary>
+public sealed record ReservaListada(Reserva Reserva, int? Id_Lavados);
+public sealed record AgendaReservas(DateTime Ahora, List<ReservaListada> Reservas);
 
 /// <summary>Caja abierta, su saldo y las cajas ya cerradas.</summary>
 public sealed record EstadoCaja(Caja? Abierta, decimal Saldo, IReadOnlyList<(string Medio, decimal Saldo)> SaldosPorMedio, List<Caja> Cerradas);
@@ -49,7 +57,6 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         if (empleados.Count == 0 || empleadosValidos != empleados.Count)
             throw new ReglaNegocioException("Seleccioná uno o más funcionarios activos.");
         if (lavado.Servicios.Count == 0 || lavado.Servicios.Count(x => !x.EsAdicional) != 1 || lavado.Servicios.Select(x => x.Id_Productos).Distinct().Count() != lavado.Servicios.Count) throw new ReglaNegocioException("El lavado debe incluir un servicio base y servicios sin duplicados.");
-        if (await db.Lavados.AnyAsync(x => x.Sector == lavado.Sector && x.Fecha == lavado.Fecha && x.Estado == "Registrado", ct)) throw new ReglaNegocioException("Ese sector ya está ocupado en ese horario.");
         var tipoVehiculo = vehiculo.Id_Tipos_Vehiculos;
         foreach (var linea in lavado.Servicios)
         {
@@ -61,7 +68,12 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         }
         lavado.Estado = "Registrado"; lavado.Id_Usuarios = usuario;
         lavado.HistorialEstados.Add(new LavadoHistorialEstado { Estado = lavado.Estado, Fecha = ServicioOperativo.Ahora(), Id_Usuarios = usuario });
-        db.Lavados.Add(lavado); await db.SaveChangesAsync(ct); return lavado;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await AsegurarSectorLibreAsync(lavado.Sector, lavado.Fecha, null, lavado.Id_Reservas, lavado.Id_Vehiculos, ct);
+        db.Lavados.Add(lavado);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return lavado;
     }
 
     public async Task<Lavado> ActualizarLavadoAsync(int id, Lavado entrada, CancellationToken ct)
@@ -74,7 +86,6 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         var vehiculo = await db.Vehiculos.FirstOrDefaultAsync(x => x.Id_Vehiculos == entrada.Id_Vehiculos && x.Activo && x.Cliente!.Activo, ct)
             ?? throw new ReglaNegocioException("Seleccioná un vehículo registrado y activo.");
         if (entrada.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
-        if (await db.Lavados.AnyAsync(x => x.Id_Lavados != id && x.Sector == entrada.Sector && x.Fecha == entrada.Fecha && x.Estado == "Registrado", ct)) throw new ReglaNegocioException("Ese sector ya está ocupado en ese horario.");
         var empleados = entrada.Participantes.Select(x => x.Id_Personas).Distinct().ToList();
         if (empleados.Count == 0 || await db.Personas.CountAsync(p => empleados.Contains(p.Id_Personas) && p.Activo && p.Tipos.Any(t => t.Descripcion == "Funcionario"), ct) != empleados.Count)
             throw new ReglaNegocioException("Seleccioná uno o más funcionarios activos.");
@@ -87,10 +98,15 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
                 throw new ReglaNegocioException("Revisá el servicio y los adicionales seleccionados.");
             linea.PrecioAplicado = await operativo.ResolverPrecioAsync(linea.Id_Productos, vehiculo.Id_Tipos_Vehiculos, ct);
         }
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await AsegurarSectorLibreAsync(entrada.Sector, entrada.Fecha, id, entrada.Id_Reservas, entrada.Id_Vehiculos, ct);
         db.LavadosServicios.RemoveRange(lavado.Servicios); db.LavadosParticipantes.RemoveRange(lavado.Participantes);
         lavado.Id_Vehiculos = entrada.Id_Vehiculos; lavado.Sector = entrada.Sector; lavado.Fecha = entrada.Fecha;
+        lavado.Id_Reservas = entrada.Id_Reservas;
         lavado.Servicios = entrada.Servicios; lavado.Participantes = entrada.Participantes;
-        await db.SaveChangesAsync(ct); return lavado;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return lavado;
     }
 
     public async Task FinalizarLavadoAsync(int id, int usuario, CancellationToken ct)
@@ -401,5 +417,159 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         var texto = concepto?.Trim() ?? "";
         if (texto.Length < 3) throw new ReglaNegocioException("Indicá el concepto del movimiento.");
         return texto.Length > 250 ? texto[..250] : texto;
+    }
+
+    public async Task<AgendaReservas> ObtenerReservasAsync(DateTime? fecha, string? estado, CancellationToken ct)
+    {
+        await ExpirarReservasAsync(ct);
+        var ahora = ServicioOperativo.Ahora();
+        var consulta = db.Reservas.AsNoTracking().Include(x => x.Cliente).Include(x => x.Vehiculo).AsQueryable();
+        if (fecha is not null || string.IsNullOrWhiteSpace(estado))
+        {
+            var dia = (fecha is null ? ahora : ServicioOperativo.NormalizarFecha(fecha.Value)).Date;
+            var fin = dia.AddDays(1);
+            consulta = consulta.Where(x => x.Fecha >= dia && x.Fecha < fin);
+        }
+        if (!string.IsNullOrWhiteSpace(estado)) consulta = consulta.Where(x => x.Estado == estado);
+        var reservas = await consulta.OrderBy(x => x.Sector).ThenBy(x => x.Fecha).ToListAsync(ct);
+        var ids = reservas.Select(x => x.Id_Reservas).ToList();
+        var lavados = await db.Lavados.AsNoTracking()
+            .Where(x => x.Id_Reservas != null && ids.Contains(x.Id_Reservas.Value) && x.Estado != "Cancelado")
+            .Select(x => new { x.Id_Reservas, x.Id_Lavados })
+            .ToListAsync(ct);
+        var porReserva = lavados.GroupBy(x => x.Id_Reservas!.Value).ToDictionary(x => x.Key, x => x.First().Id_Lavados);
+        return new AgendaReservas(ahora, reservas.Select(x => new ReservaListada(x, porReserva.TryGetValue(x.Id_Reservas, out var idLavado) ? idLavado : null)).ToList());
+    }
+
+    public async Task<Reserva> RegistrarReservaAsync(Reserva reserva, int usuario, CancellationToken ct)
+    {
+        reserva.Fecha = ServicioOperativo.NormalizarFecha(reserva.Fecha);
+        await ValidarDatosReservaAsync(reserva, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ExpirarReservasAsync(ct);
+        await AsegurarHuecoReservaAsync(reserva.Sector, reserva.Fecha, null, ct);
+        reserva.Estado = ReglasReservas.Pendiente;
+        reserva.Id_Usuarios = usuario;
+        reserva.FechaAtencion = null;
+        db.Reservas.Add(reserva);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return reserva;
+        }
+        catch (DbUpdateException ex) when (EsSolapeReserva(ex))
+        {
+            throw new ReglaNegocioException("Ese sector ya está reservado en esa hora.");
+        }
+    }
+
+    public async Task<Reserva> ActualizarReservaAsync(int id, Reserva entrada, CancellationToken ct)
+    {
+        entrada.Fecha = ServicioOperativo.NormalizarFecha(entrada.Fecha);
+        await ValidarDatosReservaAsync(entrada, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ExpirarReservasAsync(ct);
+        var reserva = await db.Reservas.FirstOrDefaultAsync(x => x.Id_Reservas == id, ct) ?? throw new ReglaNegocioException("Reserva no encontrada.");
+        if (reserva.Estado != ReglasReservas.Pendiente) throw new ReglaNegocioException("Solo se puede modificar una reserva pendiente.");
+        await AsegurarHuecoReservaAsync(entrada.Sector, entrada.Fecha, id, ct);
+        reserva.Id_Personas = entrada.Id_Personas;
+        reserva.Id_Vehiculos = entrada.Id_Vehiculos;
+        reserva.Sector = entrada.Sector;
+        reserva.Fecha = entrada.Fecha;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return reserva;
+        }
+        catch (DbUpdateException ex) when (EsSolapeReserva(ex))
+        {
+            throw new ReglaNegocioException("Ese sector ya está reservado en esa hora.");
+        }
+    }
+
+    public async Task<Reserva> MarcarReservaAtendidaAsync(int id, CancellationToken ct)
+    {
+        // La ausencia se guarda antes de rechazar, así el sector queda libre aunque esta acción falle.
+        await ExpirarReservasAsync(ct);
+        var reserva = await db.Reservas.FirstOrDefaultAsync(x => x.Id_Reservas == id, ct) ?? throw new ReglaNegocioException("Reserva no encontrada.");
+        var ahora = ServicioOperativo.Ahora();
+        ReglasReservas.ValidarMarcaAtendida(reserva.Estado, reserva.Fecha, ahora);
+        reserva.Estado = ReglasReservas.Atendida;
+        reserva.FechaAtencion = ahora;
+        await db.SaveChangesAsync(ct);
+        return reserva;
+    }
+
+    private async Task ExpirarReservasAsync(CancellationToken ct)
+    {
+        var ahora = ServicioOperativo.Ahora();
+        var pendientes = await db.Reservas.Where(x => x.Estado == ReglasReservas.Pendiente).ToListAsync(ct);
+        var cambio = false;
+        foreach (var reserva in pendientes.Where(x => ReglasReservas.DebeMarcarNoSePresento(x.Estado, x.Fecha, ahora)))
+        {
+            reserva.Estado = ReglasReservas.NoSePresento;
+            cambio = true;
+        }
+        if (cambio) await db.SaveChangesAsync(ct);
+    }
+
+    private async Task ValidarDatosReservaAsync(Reserva reserva, CancellationToken ct)
+    {
+        if (reserva.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
+        var clienteOk = await db.Personas.AnyAsync(p => p.Id_Personas == reserva.Id_Personas && p.Activo && p.Tipos.Any(t => t.Descripcion == "Cliente"), ct);
+        if (!clienteOk) throw new ReglaNegocioException("Seleccioná un cliente activo.");
+        var vehiculo = await db.Vehiculos.FirstOrDefaultAsync(v => v.Id_Vehiculos == reserva.Id_Vehiculos && v.Activo, ct)
+            ?? throw new ReglaNegocioException("Seleccioná un vehículo registrado y activo.");
+        if (vehiculo.Id_Personas != reserva.Id_Personas) throw new ReglaNegocioException("El vehículo no pertenece a ese cliente.");
+    }
+
+    private async Task AsegurarHuecoReservaAsync(int sector, DateTime inicio, int? idReservaExcluida, CancellationToken ct)
+    {
+        var lavados = await db.Lavados.AsNoTracking()
+            .Where(x => x.Estado == "Registrado" && x.Sector == sector)
+            .Select(x => x.Fecha)
+            .ToListAsync(ct);
+        if (lavados.Any(fecha => ReglasReservas.SeSolapan(inicio, fecha)))
+            throw new ReglaNegocioException("Ese sector está ocupado por un lavado en esa hora.");
+        var reservas = await db.Reservas.Where(x => x.Sector == sector && (idReservaExcluida == null || x.Id_Reservas != idReservaExcluida)).ToListAsync(ct);
+        var ahora = ServicioOperativo.Ahora();
+        if (reservas.Any(x => ReglasReservas.OcupaSector(x.Estado, x.Fecha, ahora) && ReglasReservas.SeSolapan(inicio, x.Fecha)))
+            throw new ReglaNegocioException("Ese sector ya está reservado en esa hora.");
+    }
+
+    private async Task AsegurarSectorLibreAsync(int sector, DateTime inicio, int? idLavadoExcluido, int? idReservaVinculada, int idVehiculo, CancellationToken ct)
+    {
+        await ExpirarReservasAsync(ct);
+        var lavados = await db.Lavados.AsNoTracking()
+            .Where(x => x.Estado == "Registrado" && x.Sector == sector && (idLavadoExcluido == null || x.Id_Lavados != idLavadoExcluido))
+            .Select(x => x.Fecha)
+            .ToListAsync(ct);
+        if (lavados.Any(fecha => ReglasReservas.SeSolapan(inicio, fecha)))
+            throw new ReglaNegocioException("Ese sector ya está ocupado en ese horario.");
+
+        if (idReservaVinculada is int idVinculo)
+        {
+            var vinculada = await db.Reservas.FirstOrDefaultAsync(x => x.Id_Reservas == idVinculo, ct) ?? throw new ReglaNegocioException("La reserva vinculada no existe.");
+            if (vinculada.Estado != ReglasReservas.Atendida) throw new ReglaNegocioException("El lavado solo puede usar una reserva atendida.");
+            if (vinculada.Sector != sector || vinculada.Id_Vehiculos != idVehiculo || !ReglasReservas.SeSolapan(inicio, vinculada.Fecha))
+                throw new ReglaNegocioException("La reserva no cubre ese sector, vehículo y horario.");
+            var yaTieneLavado = await db.Lavados.AnyAsync(x => x.Id_Reservas == idVinculo && x.Estado != "Cancelado" && x.Id_Lavados != idLavadoExcluido, ct);
+            if (yaTieneLavado) throw new ReglaNegocioException("Esa reserva ya tiene un lavado.");
+        }
+
+        var ahora = ServicioOperativo.Ahora();
+        var reservas = await db.Reservas.Where(x => x.Sector == sector && x.Id_Reservas != idReservaVinculada).ToListAsync(ct);
+        if (reservas.Any(x => ReglasReservas.OcupaSector(x.Estado, x.Fecha, ahora) && ReglasReservas.SeSolapan(inicio, x.Fecha)))
+            throw new ReglaNegocioException("Ese sector ya está reservado en esa hora.");
+    }
+
+    private static bool EsSolapeReserva(DbUpdateException ex)
+    {
+        var texto = ex.InnerException?.Message ?? ex.Message;
+        return texto.Contains("reservas_sin_solape", StringComparison.OrdinalIgnoreCase)
+            || texto.Contains("23P01", StringComparison.OrdinalIgnoreCase)
+            || texto.Contains("exclusion", StringComparison.OrdinalIgnoreCase);
     }
 }

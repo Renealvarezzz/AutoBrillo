@@ -1,0 +1,105 @@
+@page "/reservas"
+@inherits PaginaSprintTres
+<PageTitle>Reservas | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">OPERACIONES</p>
+        <h1>Reservas</h1>
+        <p>Cada reserva dura una hora. A los 30 minutos sin llegada el sector queda libre y la reserva pasa a «No se presentó».</p>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="reserva-cliente">Cliente</label>
+                <select id="reserva-cliente" @bind="idCliente" @bind:after="AlCambiarCliente">
+                    <option value="0">Seleccionar...</option>
+                    @foreach (var cliente in clientes)
+                    {
+                        <option value="@cliente.Id_Personas">@cliente.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="campo-abm">
+                <label for="reserva-vehiculo">Vehículo</label>
+                <select id="reserva-vehiculo" @bind="idVehiculo">
+                    <option value="0">Seleccionar...</option>
+                    @foreach (var vehiculo in vehiculosDelCliente)
+                    {
+                        <option value="@vehiculo.Id_Vehiculos">@vehiculo.Patente</option>
+                    }
+                </select>
+            </div>
+            <div class="campo-abm">
+                <label for="reserva-sector">Sector</label>
+                <select id="reserva-sector" @bind="sector">
+                    @for (var i = 1; i <= 10; i++)
+                    {
+                        <option value="@i">@i</option>
+                    }
+                </select>
+            </div>
+            <div class="campo-abm">
+                <label for="reserva-inicio">Fecha y hora de inicio</label>
+                <input id="reserva-inicio" type="datetime-local" @bind="inicio" />
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Guardar">@(idEdicion == 0 ? "Registrar reserva" : "Guardar cambios")</button>
+            @if (idEdicion != 0)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelarEdicion">Cancelar edición</button>
+            }
+        </div>
+
+        <h2>Agenda</h2>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="agenda-fecha">Fecha</label>
+                <input id="agenda-fecha" type="date" @bind="dia" />
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Filtrar">Ver agenda</button>
+        </div>
+        <TablaDatos Id="tabla-reservas" Datos="reservas">
+            <thead>
+                <tr>
+                    <th>Hora</th>
+                    <th>Sector</th>
+                    <th>Cliente</th>
+                    <th>Vehículo</th>
+                    <th>Estado</th>
+                    <th class="acciones-tabla">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var reserva in reservas)
+                {
+                    <tr>
+                        <td data-order="@reserva.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(reserva.Fecha)</td>
+                        <td>@reserva.Sector</td>
+                        <td>@reserva.Cliente</td>
+                        <td>@reserva.Vehiculo</td>
+                        <td>@reserva.Estado</td>
+                        <td class="acciones-tabla">
+                            @if (reserva.Estado == "Pendiente")
+                            {
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar reserva" @onclick="() => Editar(reserva)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-success" title="Marcar atendida" aria-label="Marcar reserva atendida" @onclick="() => Atender(reserva)"><i class="bi bi-person-check" aria-hidden="true"></i></button>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

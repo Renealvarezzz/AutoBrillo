@@ -19,10 +19,10 @@ Las tablas y el orden de las migraciones están en [Módulos, tablas y migracion
 | Rol | Puede |
 |---|---|
 | `Administrador` | Todas las rutas, incluidas altas, anulaciones, precios y comisiones. |
-| `Supervisor` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Registrar ventas y cobrar ventas a crédito. No abre la caja ni cobra al contado. |
+| `Supervisor` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Crear y modificar reservas. Registrar ventas y cobrar ventas a crédito. No abre la caja ni cobra al contado. |
 | `Caja` | Lo mismo que Supervisor, más abrir, mover y cerrar la caja, y cobrar ventas al contado. |
-| `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. |
-| `Funcionario` | Ver sus propios lavados y comisiones. No ve los de otra persona, no ve ventas y no termina ni edita lavados. |
+| `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. No gestiona reservas. |
+| `Funcionario` | Ver sus propios lavados y comisiones. No ve los de otra persona, no ve ventas, no termina ni edita lavados y no gestiona reservas. |
 
 Anular una compra, un lavado o una venta, y cambiar precios o comisiones, queda en `Administrador`.
 
@@ -279,9 +279,12 @@ El historial queda en `precios_servicios`. La consulta de listado solo devuelve 
   "fecha": "2026-11-25T09:00:00",
   "id_Servicios": [1],
   "id_Adicionales": [6],
-  "id_Participantes": [10, 11]
+  "id_Participantes": [10, 11],
+  "id_Reservas": null
 }
 ```
+
+Un lavado en estado `Registrado` ocupa el sector durante una hora desde `fecha`. No se puede registrar otro lavado ni una reserva que pise esa hora. Si el sector tiene una reserva, el lavado solo entra cuando `id_Reservas` apunta a esa reserva y la reserva está `Atendida`.
 
 ## Ventas y cobros
 
@@ -333,6 +336,28 @@ Filtro opcional de comisiones por la fecha de la venta (`ventas.Fecha`), inclusi
 ```
 
 Después de aplicar la migración que renombra el rol, el funcionario tiene que volver a iniciar sesión para que el token traiga `Funcionario`.
+
+## Reservas
+
+`Administrador`, `Supervisor` o `Caja`. `Funcionario` y `Stock` reciben 403.
+
+La reserva guarda el cliente, un vehículo registrado de ese cliente, un sector del 1 al 10 y la hora de inicio. Dura una hora. No se borra ni se cancela: queda `Pendiente`, pasa a `Atendida` o a `No se presentó`.
+
+`No se presentó` se calcula al leer o al guardar, con la hora del servidor (`ServicioOperativo.Ahora`, Paraguay). A los 30 minutos del inicio sin llegada, el sector queda libre y el estado se guarda. No hay un proceso en segundo plano. `Atendida` solo se acepta desde la hora de inicio hasta esos 30 minutos.
+
+El solape del mismo sector se rechaza en la aplicación, dentro de una transacción. La migración agrega además una restricción de exclusión `btree_gist` sobre las reservas. Hace falta la extensión; el archivo SQL lo indica.
+
+| Método | Ruta | Acción |
+|---|---|---|
+| `GET` | `/api/reservas?fecha=2026-12-02` | Agenda de ese día, con estado. Sin fecha, usa el día del servidor. La respuesta trae `ahora`. |
+| `GET` | `/api/reservas?estado=Atendida` | Reservas atendidas, sin recortar por día. Sirve para vincular un lavado. |
+| `POST` | `/api/reservas` | Crea una reserva pendiente. |
+| `PUT` | `/api/reservas/{id}` | Modifica una pendiente. |
+| `POST` | `/api/reservas/{id}/atender` | La marca atendida si el cliente llegó dentro de la tolerancia. |
+
+```json
+{ "id_Personas": 4, "id_Vehiculos": 3, "sector": 2, "fecha": "2026-12-02T09:00:00" }
+```
 
 ## Caja
 

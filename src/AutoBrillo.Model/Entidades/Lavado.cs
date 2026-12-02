@@ -14,6 +14,8 @@ public class Lavado : IOperacionAnulable
     public DateTime? FechaAnulacion { get; set; }
     public int? Id_Usuarios_Anulacion { get; set; }
     public string? MotivoAnulacion { get; set; }
+    public int? Id_Reservas { get; set; }
+    public Reserva? Reserva { get; set; }
     public List<LavadoServicio> Servicios { get; set; } = [];
     public List<LavadoParticipante> Participantes { get; set; } = [];
     public List<LavadoHistorialEstado> HistorialEstados { get; set; } = [];

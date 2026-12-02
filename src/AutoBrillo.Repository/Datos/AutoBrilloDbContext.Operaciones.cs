@@ -23,6 +23,7 @@ public partial class AutoBrilloDbContext
     public DbSet<Comision> Comisiones => Set<Comision>();
     public DbSet<Caja> Cajas => Set<Caja>();
     public DbSet<CajaMovimiento> CajasMovimientos => Set<CajaMovimiento>();
+    public DbSet<Reserva> Reservas => Set<Reserva>();
 
     private static void ConfigurarOperaciones(ModelBuilder modelBuilder)
     {
@@ -94,6 +95,7 @@ public partial class AutoBrilloDbContext
         lavado.Property(x => x.Estado).HasMaxLength(20);
         lavado.Property(x => x.MotivoAnulacion).HasMaxLength(250);
         lavado.HasOne(x => x.Vehiculo).WithMany().HasForeignKey(x => x.Id_Vehiculos).OnDelete(DeleteBehavior.Restrict);
+        lavado.HasOne(x => x.Reserva).WithMany().HasForeignKey(x => x.Id_Reservas).OnDelete(DeleteBehavior.SetNull);
         lavado.HasMany(x => x.Servicios).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
         lavado.HasMany(x => x.Participantes).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
         lavado.HasMany(x => x.HistorialEstados).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
@@ -161,6 +163,13 @@ public partial class AutoBrilloDbContext
         movimientoCaja.Property(x => x.Importe).HasPrecision(18, 0);
         movimientoCaja.Property(x => x.MedioPago).HasMaxLength(20);
         movimientoCaja.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
+
+        var reserva = modelBuilder.Entity<Reserva>();
+        reserva.ToTable("reservas").HasKey(x => x.Id_Reservas);
+        reserva.Property(x => x.Estado).HasMaxLength(20);
+        reserva.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.Id_Personas).OnDelete(DeleteBehavior.Restrict);
+        reserva.HasOne(x => x.Vehiculo).WithMany().HasForeignKey(x => x.Id_Vehiculos).OnDelete(DeleteBehavior.Restrict);
+        reserva.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
 
         foreach (var entidad in modelBuilder.Model.GetEntityTypes())
             foreach (var propiedad in entidad.GetProperties().Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)))

@@ -187,6 +187,10 @@ public class Pbi015FuncionarioTests
         public Task<Caja> AbrirCajaAsync(decimal montoInicial, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task RegistrarMovimientoCajaAsync(string tipo, string concepto, decimal importe, string medio, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<Caja> CerrarCajaAsync(int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task<AgendaReservas> ObtenerReservasAsync(DateTime? fecha, string? estado, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Reserva> RegistrarReservaAsync(Reserva reserva, int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Reserva> ActualizarReservaAsync(int id, Reserva entrada, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Reserva> MarcarReservaAtendidaAsync(int id, CancellationToken ct) => throw new NotSupportedException();
         public Task<decimal> ObtenerPorcentajeAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task GuardarPorcentajeAsync(decimal porcentaje, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<List<Comision>> ObtenerComisionesAsync(CancellationToken ct) => throw new NotSupportedException();

@@ -9,6 +9,7 @@ else {
 <div class="campo-abm"><label>Vehículo</label><select @bind="vehiculo"><option value="0">Seleccionar...</option>@foreach(var v in vehiculos){<option value="@v.Id_Vehiculos">@v.Patente · @v.Cliente</option>}</select></div>
 <div class="campo-abm"><label>Sector</label><select @bind="sector">@for(var i=1;i<=10;i++){<option value="@i">@i</option>}</select></div>
 <div class="campo-abm"><label>Horario</label><input type="datetime-local" @bind="fecha" /></div>
+<div class="campo-abm"><label>Reserva atendida (opcional)</label><select @bind="idReserva"><option value="0">Sin reserva</option>@foreach(var r in reservasAtendidas){<option value="@r.Id_Reservas">#@r.Id_Reservas · sector @r.Sector · @r.Vehiculo · @Fecha(r.Fecha)</option>}</select></div>
 <div class="campo-abm"><label>Servicio</label><select @bind="servicio"><option value="0">Seleccionar...</option>@foreach(var p in productos.Where(x=>x.Activo&&x.Tipos.Contains("Servicio"))){<option value="@p.Id_Productos">@p.Descripcion</option>}</select></div>
 <div class="campo-abm selector-tipos"><label id="etiqueta-adicionales">Adicional(es)</label>
 <div class="lista-chequeo lista-checks" role="group" aria-labelledby="etiqueta-adicionales">
