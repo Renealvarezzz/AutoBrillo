@@ -221,7 +221,9 @@ public class Sprint3ReglasTests
         var lavadosCs = File.ReadAllText(Path.Combine(Raiz(), "src", "AutoBrillo.Web", "Pages", "Lavados.razor.cs"));
         var ventas = File.ReadAllText(Path.Combine(Raiz(), "src", "AutoBrillo.Web", "Pages", "Ventas.razor"));
         var ventasCs = File.ReadAllText(Path.Combine(Raiz(), "src", "AutoBrillo.Web", "Pages", "Ventas.razor.cs"));
-        Assert.Contains("multiple", lavados);
+        Assert.Contains("lista-chequeo", lavados);
+        Assert.Contains("type=\"checkbox\"", lavados);
+        Assert.DoesNotContain("<select multiple", lavados);
         Assert.Contains("adicionalesSeleccionados", lavadosCs);
         Assert.Contains("Terminado", lavados);
         Assert.DoesNotContain("prompt", lavadosCs);
