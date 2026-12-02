@@ -181,8 +181,12 @@ public class Pbi015FuncionarioTests
         public Task AnularLavadoAsync(int id, string motivo, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<Venta> RegistrarVentaAsync(Venta venta, int usuario, CancellationToken ct) => throw new NotSupportedException();
-        public Task RegistrarCobroAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task RegistrarCobroAsync(int id, string medio, decimal importe, int usuario, bool operaCaja, CancellationToken ct) => throw new NotSupportedException();
         public Task AnularVentaAsync(int id, string motivo, int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task<EstadoCaja> ObtenerEstadoCajaAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<Caja> AbrirCajaAsync(decimal montoInicial, int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task RegistrarMovimientoCajaAsync(string tipo, string concepto, decimal importe, string medio, int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Caja> CerrarCajaAsync(int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<decimal> ObtenerPorcentajeAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task GuardarPorcentajeAsync(decimal porcentaje, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<List<Comision>> ObtenerComisionesAsync(CancellationToken ct) => throw new NotSupportedException();

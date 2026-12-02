@@ -25,3 +25,12 @@ public class MiActividadDto
 }
 public class MiLavadoDto { public DateTime Fecha { get; set; } public string Vehiculo { get; set; } = ""; public string Servicios { get; set; } = ""; public string Estado { get; set; } = ""; }
 public class MiComisionDto { public int Id_Ventas { get; set; } public decimal PorcentajeAplicado { get; set; } public decimal Importe { get; set; } public bool Anulada { get; set; } }
+public class EstadoCajaDto { public CajaAbiertaDto? Abierta { get; set; } public List<CajaCerradaDto> Cerradas { get; set; } = []; }
+public class CajaAbiertaDto
+{
+    public decimal MontoInicial { get; set; } public DateTime FechaApertura { get; set; } public string Usuario { get; set; } = "";
+    public decimal Saldo { get; set; } public List<SaldoMedioDto> Saldos { get; set; } = []; public List<MovimientoCajaDto> Movimientos { get; set; } = [];
+}
+public class SaldoMedioDto { public string Medio { get; set; } = ""; public decimal Saldo { get; set; } }
+public class MovimientoCajaDto { public DateTime Fecha { get; set; } public string Tipo { get; set; } = ""; public string Concepto { get; set; } = ""; public decimal Importe { get; set; } public string MedioPago { get; set; } = ""; public string Usuario { get; set; } = ""; }
+public class CajaCerradaDto { public decimal MontoInicial { get; set; } public decimal? SaldoCierre { get; set; } public DateTime FechaApertura { get; set; } public DateTime? FechaCierre { get; set; } public string UsuarioApertura { get; set; } = ""; public string? UsuarioCierre { get; set; } }

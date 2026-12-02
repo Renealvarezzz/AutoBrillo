@@ -21,6 +21,8 @@ public partial class AutoBrilloDbContext
     public DbSet<Cobro> Cobros => Set<Cobro>();
     public DbSet<ConfiguracionComision> ConfiguracionesComision => Set<ConfiguracionComision>();
     public DbSet<Comision> Comisiones => Set<Comision>();
+    public DbSet<Caja> Cajas => Set<Caja>();
+    public DbSet<CajaMovimiento> CajasMovimientos => Set<CajaMovimiento>();
 
     private static void ConfigurarOperaciones(ModelBuilder modelBuilder)
     {
@@ -142,6 +144,23 @@ public partial class AutoBrilloDbContext
         comision.Property(x => x.PorcentajeAplicado).HasPrecision(5, 2);
         comision.Property(x => x.Importe).HasPrecision(18, 2);
         comision.HasOne(x => x.Persona).WithMany().HasForeignKey(x => x.Id_Personas).OnDelete(DeleteBehavior.Restrict);
+
+        var caja = modelBuilder.Entity<Caja>();
+        caja.ToTable("cajas").HasKey(x => x.Id_Cajas);
+        caja.Property(x => x.MontoInicial).HasPrecision(18, 0);
+        caja.Property(x => x.SaldoCierre).HasPrecision(18, 0);
+        caja.Property(x => x.Estado).HasMaxLength(20);
+        caja.HasIndex(x => x.Estado).IsUnique().HasFilter("\"Estado\" = 'Abierta'").HasDatabaseName("ux_cajas_abierta");
+        caja.HasOne(x => x.UsuarioApertura).WithMany().HasForeignKey(x => x.Id_Usuarios_Apertura).OnDelete(DeleteBehavior.Restrict);
+        caja.HasOne(x => x.UsuarioCierre).WithMany().HasForeignKey(x => x.Id_Usuarios_Cierre).OnDelete(DeleteBehavior.Restrict);
+        caja.HasMany(x => x.Movimientos).WithOne().HasForeignKey(x => x.Id_Cajas).OnDelete(DeleteBehavior.Restrict);
+        var movimientoCaja = modelBuilder.Entity<CajaMovimiento>();
+        movimientoCaja.ToTable("cajas_movimientos").HasKey(x => x.Id_Cajas_Movimientos);
+        movimientoCaja.Property(x => x.Tipo).HasMaxLength(10);
+        movimientoCaja.Property(x => x.Concepto).HasMaxLength(250);
+        movimientoCaja.Property(x => x.Importe).HasPrecision(18, 0);
+        movimientoCaja.Property(x => x.MedioPago).HasMaxLength(20);
+        movimientoCaja.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
 
         foreach (var entidad in modelBuilder.Model.GetEntityTypes())
             foreach (var propiedad in entidad.GetProperties().Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)))

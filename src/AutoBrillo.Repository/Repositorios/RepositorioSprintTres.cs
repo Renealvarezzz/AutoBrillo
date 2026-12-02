@@ -14,13 +14,20 @@ public interface IRepositorioSprintTres
     Task AnularLavadoAsync(int id, string motivo, int usuario, CancellationToken ct);
     Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct);
     Task<Venta> RegistrarVentaAsync(Venta venta, int usuario, CancellationToken ct);
-    Task RegistrarCobroAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct);
+    Task RegistrarCobroAsync(int id, string medio, decimal importe, int usuario, bool operaCaja, CancellationToken ct);
     Task AnularVentaAsync(int id, string motivo, int usuario, CancellationToken ct);
     Task<decimal> ObtenerPorcentajeAsync(CancellationToken ct);
     Task GuardarPorcentajeAsync(decimal porcentaje, int usuario, CancellationToken ct);
     Task<List<Comision>> ObtenerComisionesAsync(CancellationToken ct);
     Task<ActividadPropia> ConsultarActividadPropiaAsync(int idPersona, DateTime? desde, DateTime? hasta, CancellationToken ct);
+    Task<EstadoCaja> ObtenerEstadoCajaAsync(CancellationToken ct);
+    Task<Caja> AbrirCajaAsync(decimal montoInicial, int usuario, CancellationToken ct);
+    Task RegistrarMovimientoCajaAsync(string tipo, string concepto, decimal importe, string medio, int usuario, CancellationToken ct);
+    Task<Caja> CerrarCajaAsync(int usuario, CancellationToken ct);
 }
+
+/// <summary>Caja abierta, su saldo y las cajas ya cerradas.</summary>
+public sealed record EstadoCaja(Caja? Abierta, decimal Saldo, IReadOnlyList<(string Medio, decimal Saldo)> SaldosPorMedio, List<Caja> Cerradas);
 
 /// <summary>Lavados y comisiones de una sola persona. La persona la resuelve la API, no el cliente.</summary>
 public sealed record ActividadPropia(List<Lavado> Lavados, List<Comision> Comisiones, decimal TotalNoAnuladas);
@@ -108,7 +115,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         if (lavado.Estado is not ("Registrado" or "Terminado")) throw new ReglaNegocioException("Solo se puede cancelar un lavado registrado o terminado.");
         var texto = ServicioOperativo.ValidarMotivo(motivo);
         var estabaTerminado = lavado.Estado == "Terminado";
-        var ventas = await db.Ventas.Include(x => x.Detalles).Include(x => x.Comisiones)
+        var ventas = await db.Ventas.Include(x => x.Detalles).Include(x => x.Comisiones).Include(x => x.Cobros)
             .Where(x => x.Id_Lavados == id && x.Estado == "Registrada").ToListAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         ServicioOperativo.MarcarAnulada(lavado, "Cancelado", texto, usuario);
@@ -176,18 +183,48 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         }
     }
 
-    public async Task RegistrarCobroAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct)
+    public async Task RegistrarCobroAsync(int id, string medio, decimal importe, int usuario, bool operaCaja, CancellationToken ct)
     {
         if (medio is not ("Efectivo" or "Débito" or "Crédito")) throw new ReglaNegocioException("Medio de pago inválido.");
         if (importe <= 0 || importe != decimal.Truncate(importe)) throw new ReglaNegocioException("El importe del cobro debe ser un entero mayor a cero.");
         var venta = await db.Ventas.Include(x => x.Cobros).FirstOrDefaultAsync(x => x.Id_Ventas == id && x.Estado == "Registrada", ct) ?? throw new ReglaNegocioException("Venta no encontrada o anulada.");
         if (importe + venta.Cobros.Sum(x => x.Importe) > venta.Total) throw new ReglaNegocioException("El cobro supera el saldo de la venta.");
-        db.Cobros.Add(new Cobro { Id_Ventas = id, Fecha = ServicioOperativo.Ahora(), MedioPago = medio, Importe = importe, Id_Usuarios = usuario }); await db.SaveChangesAsync(ct);
+        var esContado = venta.Condicion == "Contado";
+        if (esContado && !operaCaja) throw new ReglaNegocioException("Solo Administrador y Caja pueden cobrar una venta al contado.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        Caja? caja = null;
+        if (esContado)
+        {
+            caja = await db.Cajas.FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
+                ?? throw new ReglaNegocioException("No hay una caja abierta. Abrí la caja antes de cobrar al contado.");
+        }
+
+        var cobro = new Cobro { Id_Ventas = id, Fecha = ServicioOperativo.Ahora(), MedioPago = medio, Importe = importe, Id_Usuarios = usuario };
+        db.Cobros.Add(cobro);
+        await db.SaveChangesAsync(ct);
+        if (caja is not null)
+        {
+            db.CajasMovimientos.Add(new CajaMovimiento
+            {
+                Id_Cajas = caja.Id_Cajas,
+                Fecha = cobro.Fecha,
+                Tipo = ReglasNegocio.IngresoCaja,
+                Concepto = $"Cobro de la venta #{id}",
+                Importe = importe,
+                MedioPago = medio,
+                Id_Usuarios = usuario,
+                Id_Cobros = cobro.Id_Cobros,
+                Id_Ventas = id
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
     }
 
     public async Task AnularVentaAsync(int id, string motivo, int usuario, CancellationToken ct)
     {
-        var venta = await db.Ventas.Include(x => x.Detalles).Include(x => x.Comisiones).FirstOrDefaultAsync(x => x.Id_Ventas == id, ct) ?? throw new ReglaNegocioException("Venta no encontrada.");
+        var venta = await db.Ventas.Include(x => x.Detalles).Include(x => x.Comisiones).Include(x => x.Cobros).FirstOrDefaultAsync(x => x.Id_Ventas == id, ct) ?? throw new ReglaNegocioException("Venta no encontrada.");
         var texto = ServicioOperativo.ValidarMotivo(motivo);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await AplicarAnulacionVentaAsync(venta, texto, usuario, ct);
@@ -197,6 +234,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
 
     private async Task AplicarAnulacionVentaAsync(Venta venta, string motivo, int usuario, CancellationToken ct)
     {
+        await CompensarCobrosEnCajaAsync(venta, usuario, ct);
         ServicioOperativo.MarcarAnulada(venta, "Anulada", motivo, usuario);
         foreach (var c in venta.Comisiones) c.Anulada = true;
         foreach (var d in venta.Detalles)
@@ -245,4 +283,123 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
 
     private static DateTime? Dia(DateTime? fecha) =>
         fecha is null ? null : ServicioOperativo.NormalizarFecha(fecha.Value).Date;
+
+    public async Task<EstadoCaja> ObtenerEstadoCajaAsync(CancellationToken ct)
+    {
+        var abierta = await db.Cajas.AsNoTracking()
+            .Include(x => x.UsuarioApertura)
+            .Include(x => x.Movimientos).ThenInclude(x => x.Usuario)
+            .FirstOrDefaultAsync(x => x.Estado == "Abierta", ct);
+        var cerradas = await db.Cajas.AsNoTracking()
+            .Include(x => x.UsuarioApertura)
+            .Include(x => x.UsuarioCierre)
+            .Where(x => x.Estado == "Cerrada")
+            .OrderByDescending(x => x.FechaCierre)
+            .Take(30)
+            .ToListAsync(ct);
+        if (abierta is null) return new EstadoCaja(null, 0, ReglasNegocio.CalcularSaldoPorMedio(0, []), cerradas);
+        var pares = abierta.Movimientos.Select(m => (m.Tipo, m.Importe));
+        var medios = abierta.Movimientos.Select(m => (m.Tipo, m.MedioPago, m.Importe));
+        return new EstadoCaja(abierta, ReglasNegocio.CalcularSaldoCaja(abierta.MontoInicial, pares), ReglasNegocio.CalcularSaldoPorMedio(abierta.MontoInicial, medios), cerradas);
+    }
+
+    public async Task<Caja> AbrirCajaAsync(decimal montoInicial, int usuario, CancellationToken ct)
+    {
+        if (montoInicial < 0 || montoInicial != decimal.Truncate(montoInicial))
+            throw new ReglaNegocioException("El monto inicial debe ser un entero no negativo.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (await db.Cajas.AnyAsync(x => x.Estado == "Abierta", ct))
+            throw new ReglaNegocioException("Ya hay una caja abierta.");
+        var caja = new Caja
+        {
+            MontoInicial = montoInicial,
+            FechaApertura = ServicioOperativo.Ahora(),
+            Id_Usuarios_Apertura = usuario,
+            Estado = "Abierta"
+        };
+        db.Cajas.Add(caja);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return caja;
+        }
+        catch (DbUpdateException)
+        {
+            throw new ReglaNegocioException("Ya hay una caja abierta.");
+        }
+    }
+
+    public async Task RegistrarMovimientoCajaAsync(string tipo, string concepto, decimal importe, string medio, int usuario, CancellationToken ct)
+    {
+        var texto = ValidarMovimiento(tipo, concepto, importe, medio);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var caja = await db.Cajas.FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
+            ?? throw new ReglaNegocioException("No hay una caja abierta.");
+        db.CajasMovimientos.Add(new CajaMovimiento
+        {
+            Id_Cajas = caja.Id_Cajas,
+            Fecha = ServicioOperativo.Ahora(),
+            Tipo = tipo,
+            Concepto = texto,
+            Importe = importe,
+            MedioPago = medio,
+            Id_Usuarios = usuario
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task<Caja> CerrarCajaAsync(int usuario, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var caja = await db.Cajas.Include(x => x.Movimientos).FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
+            ?? throw new ReglaNegocioException("No hay una caja abierta.");
+        caja.SaldoCierre = ReglasNegocio.CalcularSaldoCaja(caja.MontoInicial, caja.Movimientos.Select(m => (m.Tipo, m.Importe)));
+        caja.FechaCierre = ServicioOperativo.Ahora();
+        caja.Id_Usuarios_Cierre = usuario;
+        caja.Estado = "Cerrada";
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return caja;
+    }
+
+    private async Task CompensarCobrosEnCajaAsync(Venta venta, int usuario, CancellationToken ct)
+    {
+        if (venta.Cobros.Count == 0) return;
+        var ids = venta.Cobros.Select(c => c.Id_Cobros).ToList();
+        var ingresos = await db.CajasMovimientos.Where(m => m.Id_Cobros != null && ids.Contains(m.Id_Cobros.Value) && m.Tipo == ReglasNegocio.IngresoCaja).ToListAsync(ct);
+        if (ingresos.Count == 0) return;
+        var idCajas = ingresos.Select(m => m.Id_Cajas).Distinct().ToList();
+        var cajas = await db.Cajas.Where(c => idCajas.Contains(c.Id_Cajas)).ToListAsync(ct);
+        if (cajas.Any(c => c.Estado != "Abierta"))
+            throw new ReglaNegocioException("No se puede anular: el cobro está en una caja cerrada.");
+        foreach (var ingreso in ingresos)
+        {
+            db.CajasMovimientos.Add(new CajaMovimiento
+            {
+                Id_Cajas = ingreso.Id_Cajas,
+                Fecha = ServicioOperativo.Ahora(),
+                Tipo = ReglasNegocio.EgresoCaja,
+                Concepto = $"Anulación del cobro de la venta #{venta.Id_Ventas}",
+                Importe = ingreso.Importe,
+                MedioPago = ingreso.MedioPago,
+                Id_Usuarios = usuario,
+                Id_Cobros = ingreso.Id_Cobros,
+                Id_Ventas = venta.Id_Ventas
+            });
+        }
+    }
+
+    private static string ValidarMovimiento(string tipo, string? concepto, decimal importe, string medio)
+    {
+        if (tipo is not (ReglasNegocio.IngresoCaja or ReglasNegocio.EgresoCaja))
+            throw new ReglaNegocioException("El tipo de movimiento debe ser Ingreso o Egreso.");
+        if (medio is not ("Efectivo" or "Débito" or "Crédito")) throw new ReglaNegocioException("Medio de pago inválido.");
+        if (importe <= 0 || importe != decimal.Truncate(importe))
+            throw new ReglaNegocioException("El importe del movimiento debe ser un entero mayor a cero.");
+        var texto = concepto?.Trim() ?? "";
+        if (texto.Length < 3) throw new ReglaNegocioException("Indicá el concepto del movimiento.");
+        return texto.Length > 250 ? texto[..250] : texto;
+    }
 }

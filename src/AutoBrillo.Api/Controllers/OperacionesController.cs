@@ -55,7 +55,12 @@ public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
         await repo.RegistrarVentaAsync(x, User.IdUsuario(), ct); return Ok(new { x.Id_Ventas, x.Total });
     }
     [HttpPost("ventas/{id:int}/cobros"), Authorize(Roles = RolesAutoBrillo.Operacion)]
-    public async Task<IActionResult> Cobrar(int id, CobroRequest r, CancellationToken ct) { await repo.RegistrarCobroAsync(id, r.MedioPago, r.Importe, User.IdUsuario(), ct); return NoContent(); }
+    public async Task<IActionResult> Cobrar(int id, CobroRequest r, CancellationToken ct)
+    {
+        var operaCaja = User.IsInRole(RolesAutoBrillo.Administrador) || User.IsInRole(RolesAutoBrillo.Caja);
+        await repo.RegistrarCobroAsync(id, r.MedioPago, r.Importe, User.IdUsuario(), operaCaja, ct);
+        return NoContent();
+    }
     [HttpPost("ventas/{id:int}/anular"), Authorize(Roles = RolesAutoBrillo.Administrador)]
     public async Task<IActionResult> AnularVenta(int id, AnulacionRequest r, CancellationToken ct) { await repo.AnularVentaAsync(id, r.Motivo ?? "", User.IdUsuario(), ct); return NoContent(); }
 

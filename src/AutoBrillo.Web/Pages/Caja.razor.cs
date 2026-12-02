@@ -1,0 +1,53 @@
+using AutoBrillo.Web.Servicios;
+
+namespace AutoBrillo.Web.Pages;
+
+/// <summary>Abrir, mover y cerrar la caja. Solo administrador y caja.</summary>
+public partial class Caja
+{
+    private EstadoCajaDto? estado;
+    private CajaAbiertaDto? abierta;
+    private List<CajaCerradaDto> cerradas = [];
+    private decimal montoInicial;
+    private decimal importe;
+    private string tipo = "Ingreso";
+    private string medio = "Efectivo";
+    private string concepto = "";
+
+    protected override string[] RolesPermitidos => [RolesPantalla.Administrador, RolesPantalla.Caja];
+
+    protected override async Task CargarAsync()
+    {
+        estado = await Operaciones.ObtenerAsync<EstadoCajaDto>("api/caja");
+        abierta = estado?.Abierta;
+        cerradas = estado?.Cerradas ?? [];
+    }
+
+    private async Task Abrir()
+    {
+        if (montoInicial < 0) { await Alertas.MostrarErrorGeneralAsync("Revisá el monto", "El monto inicial no puede ser negativo."); return; }
+        if (await HuboErrorAsync("No se pudo abrir la caja", await Operaciones.PostAsync("api/caja/abrir", new { montoInicial }))) return;
+        montoInicial = 0;
+        await CargarAsync();
+    }
+
+    private async Task RegistrarMovimiento()
+    {
+        if (importe <= 0 || string.IsNullOrWhiteSpace(concepto))
+        {
+            await Alertas.MostrarErrorGeneralAsync("Revisá el movimiento", "Indicá un importe mayor a cero y el concepto.");
+            return;
+        }
+
+        if (await HuboErrorAsync("No se pudo registrar el movimiento", await Operaciones.PostAsync("api/caja/movimientos", new { tipo, concepto, importe, medioPago = medio }))) return;
+        importe = 0;
+        concepto = "";
+        await CargarAsync();
+    }
+
+    private async Task Cerrar()
+    {
+        if (await HuboErrorAsync("No se pudo cerrar la caja", await Operaciones.PostAsync("api/caja/cerrar", new { }))) return;
+        await CargarAsync();
+    }
+}
