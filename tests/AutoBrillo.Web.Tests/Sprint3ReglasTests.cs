@@ -84,8 +84,9 @@ public class Sprint3ReglasTests
         var codigo = File.ReadAllText(Path.Combine(Raiz(), "src", "AutoBrillo.Repository", "Repositorios", "RepositorioSprintTres.cs"));
         var registrar = Extraer(codigo, "public async Task<Lavado> RegistrarLavadoAsync");
         var actualizar = Extraer(codigo, "public async Task<Lavado> ActualizarLavadoAsync");
-        Assert.True(registrar.IndexOf("NormalizarFecha", StringComparison.Ordinal) < registrar.IndexOf("Ese sector ya está ocupado", StringComparison.Ordinal));
-        Assert.True(actualizar.IndexOf("NormalizarFecha", StringComparison.Ordinal) < actualizar.IndexOf("Ese sector ya está ocupado", StringComparison.Ordinal));
+        Assert.True(registrar.IndexOf("NormalizarFecha", StringComparison.Ordinal) < registrar.IndexOf("AsegurarSectorLibreAsync", StringComparison.Ordinal));
+        Assert.True(actualizar.IndexOf("NormalizarFecha", StringComparison.Ordinal) < actualizar.IndexOf("AsegurarSectorLibreAsync", StringComparison.Ordinal));
+        Assert.Contains("Ese sector ya está ocupado", codigo);
     }
 
     [Fact]
