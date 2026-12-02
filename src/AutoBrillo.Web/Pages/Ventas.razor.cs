@@ -5,8 +5,8 @@ public partial class Ventas
 {
     private List<ProductoDto> productos=[]; private List<LavadoSprintDto> lavados=[]; private List<VentaSprintDto> ventas=[]; private List<VentaLineaEdicion> lineas=[];
     private readonly Dictionary<int, CobroEdicion> cobros = [];
-    private int idLavado,producto; private decimal cantidad=1; private string condicion="Contado";
-    protected override async Task CargarAsync(){productos=(await Gestion.ObtenerProductosAsync()??[]).ToList();lavados=await Operaciones.ObtenerAsync<List<LavadoSprintDto>>("api/lavados")??[];ventas=await Operaciones.ObtenerAsync<List<VentaSprintDto>>("api/ventas")??[];}
+    private int idLavado,producto; private decimal cantidad=1; private string condicion="Contado"; private bool puedeCobrarContado;
+    protected override async Task CargarAsync(){puedeCobrarContado=await Autenticacion.TieneAlgunRolAsync(RolesPantalla.Administrador, RolesPantalla.Caja);productos=(await Gestion.ObtenerProductosAsync()??[]).ToList();lavados=await Operaciones.ObtenerAsync<List<LavadoSprintDto>>("api/lavados")??[];ventas=await Operaciones.ObtenerAsync<List<VentaSprintDto>>("api/ventas")??[];}
     private void Agregar(){if(producto==0||cantidad<=0)return;lineas.Add(new(producto,cantidad));producto=0;cantidad=1;}
     private void CambiarLavado(ChangeEventArgs e)
     {

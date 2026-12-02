@@ -50,7 +50,7 @@ Pensada para defender AutoBrillo en la UPE con el sistema que está publicado. N
 
 Las librerías no se bajan de un CDN en el momento de usar la pantalla. Están copiadas en `src/AutoBrillo.Web/wwwroot/lib` y `index.html` las referencia: AdminLTE 4.10.2, Bootstrap 5.3.8, Bootstrap Icons 1.13.1, DataTables 2.3.4 y jQuery.
 
-`MainLayout` arma la barra y el menú lateral de AdminLTE. El menú cambia con el rol: operación (lavados, ventas y, si es administrador, comisiones), administración completa, solo inventario y compras para `Stock`, o «Mis lavados» para `Funcionario`.
+`MainLayout` arma la barra y el menú lateral de AdminLTE. El menú cambia con el rol: operación (lavados, ventas, caja para administrador o caja, y comisiones si es administrador), administración completa, solo inventario y compras para `Stock`, o «Mis lavados» para `Funcionario`.
 
 `TablaDatos` envuelve la tabla HTML. DataTables aporta búsqueda, orden y paginación en español. El componente destruye el plugin antes de que Blazor vuelva a dibujar las filas, para que los botones de editar, activar o anular sigan funcionando. La lógica de JavaScript está en `wwwroot/js/tablas.js`.
 

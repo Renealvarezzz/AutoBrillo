@@ -78,6 +78,15 @@ else
                                     <p>Ventas</p>
                                 </NavLink>
                             </li>
+                            @if (esAdministrador || esCaja)
+                            {
+                                <li class="nav-item">
+                                    <NavLink href="caja" class="nav-link" Match="NavLinkMatch.All">
+                                        <i class="nav-icon bi bi-safe" aria-hidden="true"></i>
+                                        <p>Caja</p>
+                                    </NavLink>
+                                </li>
+                            }
                             @if (esAdministrador)
                             {
                                 <li class="nav-item">

@@ -36,6 +36,53 @@ public static class ReglasNegocio
         return total;
     }
 
+    public const string IngresoCaja = "Ingreso";
+    public const string EgresoCaja = "Egreso";
+
+    /// <summary>Saldo de caja: monto inicial más ingresos menos egresos.</summary>
+    public static decimal CalcularSaldoCaja(decimal montoInicial, IEnumerable<(string Tipo, decimal Importe)> movimientos)
+    {
+        ValidarImporte(montoInicial, "El monto inicial");
+        var saldo = montoInicial;
+        foreach (var (tipo, importe) in movimientos)
+        {
+            if (importe <= 0 || importe != decimal.Truncate(importe))
+                throw new ReglaNegocioException("El importe del movimiento debe ser un entero mayor a cero.");
+            saldo += tipo switch
+            {
+                IngresoCaja => importe,
+                EgresoCaja => -importe,
+                _ => throw new ReglaNegocioException("El tipo de movimiento debe ser Ingreso o Egreso.")
+            };
+        }
+
+        return saldo;
+    }
+
+    /// <summary>
+    /// Desglose por medio. El monto inicial entra como efectivo:
+    /// es el dinero con el que se abre el cajón.
+    /// </summary>
+    public static IReadOnlyList<(string Medio, decimal Saldo)> CalcularSaldoPorMedio(decimal montoInicial, IEnumerable<(string Tipo, string Medio, decimal Importe)> movimientos)
+    {
+        ValidarImporte(montoInicial, "El monto inicial");
+        var saldos = new Dictionary<string, decimal> { ["Efectivo"] = montoInicial, ["Débito"] = 0m, ["Crédito"] = 0m };
+        foreach (var (tipo, medio, importe) in movimientos)
+        {
+            if (!saldos.ContainsKey(medio)) throw new ReglaNegocioException("Medio de pago inválido.");
+            if (importe <= 0 || importe != decimal.Truncate(importe))
+                throw new ReglaNegocioException("El importe del movimiento debe ser un entero mayor a cero.");
+            saldos[medio] += tipo switch
+            {
+                IngresoCaja => importe,
+                EgresoCaja => -importe,
+                _ => throw new ReglaNegocioException("El tipo de movimiento debe ser Ingreso o Egreso.")
+            };
+        }
+
+        return new[] { "Efectivo", "Débito", "Crédito" }.Select(medio => (medio, saldos[medio])).ToList();
+    }
+
     /// <summary>Un lavado se puede asociar a una venta si está registrado o terminado y no tiene otra venta activa.</summary>
     public static bool LavadoDisponibleParaVenta(string? estado, bool tieneVentaActiva) =>
         estado is "Registrado" or "Terminado" && !tieneVentaActiva;

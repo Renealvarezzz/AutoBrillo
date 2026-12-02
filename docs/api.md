@@ -19,7 +19,8 @@ Las tablas y el orden de las migraciones están en [Módulos, tablas y migracion
 | Rol | Puede |
 |---|---|
 | `Administrador` | Todas las rutas, incluidas altas, anulaciones, precios y comisiones. |
-| `Supervisor`, `Caja` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Registrar ventas y cobros. |
+| `Supervisor` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Registrar ventas y cobrar ventas a crédito. No abre la caja ni cobra al contado. |
+| `Caja` | Lo mismo que Supervisor, más abrir, mover y cerrar la caja, y cobrar ventas al contado. |
 | `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. |
 | `Funcionario` | Ver sus propios lavados y comisiones. No ve los de otra persona, no ve ventas y no termina ni edita lavados. |
 
@@ -284,7 +285,11 @@ El historial queda en `precios_servicios`. La consulta de listado solo devuelve 
 
 ## Ventas y cobros
 
-Listar, registrar y cobrar: `Administrador`, `Supervisor` o `Caja`. Anular: `Administrador`.
+Listar y registrar: `Administrador`, `Supervisor` o `Caja`. Anular: `Administrador`.
+
+Cobrar una venta a crédito no mueve la caja. Cobrar una venta al contado exige `Administrador` o `Caja` y una caja abierta: el cobro entra como ingreso, con su medio de pago. Sin caja abierta, el cobro al contado se rechaza. `Supervisor` puede cobrar crédito y no contado.
+
+Anular una venta ya cobrada al contado genera un egreso de compensación si la caja de ese cobro sigue abierta. Si esa caja está cerrada, la anulación se rechaza.
 
 | Método | Ruta | Acción |
 |---|---|---|
@@ -328,6 +333,27 @@ Filtro opcional de comisiones por la fecha de la venta (`ventas.Fecha`), inclusi
 ```
 
 Después de aplicar la migración que renombra el rol, el funcionario tiene que volver a iniciar sesión para que el token traiga `Funcionario`.
+
+## Caja
+
+`Administrador` o `Caja`. `Supervisor`, `Funcionario` y `Stock` reciben 403.
+
+Solo una caja puede estar abierta. Se abre con un monto inicial (entero, cero o más), y se guardan el usuario y la fecha del servidor. Cerrar guarda el saldo, el usuario y la fecha. Una caja cerrada no acepta movimientos.
+
+Saldo = monto inicial + ingresos − egresos. El monto inicial cuenta como efectivo. Cada movimiento guarda el medio (`Efectivo`, `Débito` o `Crédito`) y el saldo se muestra desglosado.
+
+| Método | Ruta | Acción |
+|---|---|---|
+| `GET` | `/api/caja` | Caja abierta, movimientos, saldo por medio y cajas cerradas. |
+| `POST` | `/api/caja/abrir` | Body `{ "montoInicial": 100000 }`. |
+| `POST` | `/api/caja/movimientos` | Ingreso o egreso manual. |
+| `POST` | `/api/caja/cerrar` | Cierra la caja abierta. |
+
+```json
+{ "tipo": "Egreso", "concepto": "Pago de delivery", "importe": 20000, "medioPago": "Efectivo" }
+```
+
+La fecha y el usuario del movimiento salen del servidor y de la sesión, no del body.
 
 ## Comisiones
 

@@ -1,0 +1,105 @@
+@page "/caja"
+@inherits PaginaOperativa
+<PageTitle>Caja | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">OPERACIONES</p>
+        <h1>Caja</h1>
+        @if (abierta is null)
+        {
+            <p>No hay una caja abierta. El monto inicial entra como efectivo.</p>
+            <div class="grilla-campos">
+                <div class="campo-abm">
+                    <label for="monto-inicial">Monto inicial</label>
+                    <input id="monto-inicial" type="number" min="0" step="1" @bind="montoInicial" />
+                </div>
+            </div>
+            <div class="acciones-formulario">
+                <button type="button" class="btn btn-primary" @onclick="Abrir">Abrir caja</button>
+            </div>
+        }
+        else
+        {
+            <p>Abierta el @Fecha(abierta.FechaApertura) por @abierta.Usuario. Monto inicial @Gs(abierta.MontoInicial). Saldo <strong>@Gs(abierta.Saldo)</strong>.</p>
+            <h2>Saldo por medio de pago</h2>
+            <TablaDatos Id="tabla-saldos-caja" Datos="abierta.Saldos">
+                <thead><tr><th>Medio</th><th>Saldo</th></tr></thead>
+                <tbody>
+                    @foreach (var saldo in abierta.Saldos)
+                    {
+                        <tr>
+                            <td>@saldo.Medio</td>
+                            <td data-order="@saldo.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(saldo.Saldo)</td>
+                        </tr>
+                    }
+                </tbody>
+            </TablaDatos>
+            <h2>Movimiento manual</h2>
+            <div class="grilla-campos">
+                <div class="campo-abm">
+                    <label for="tipo-movimiento">Tipo</label>
+                    <select id="tipo-movimiento" @bind="tipo"><option>Ingreso</option><option>Egreso</option></select>
+                </div>
+                <div class="campo-abm">
+                    <label for="medio-movimiento">Medio de pago</label>
+                    <select id="medio-movimiento" @bind="medio"><option>Efectivo</option><option>Débito</option><option>Crédito</option></select>
+                </div>
+                <div class="campo-abm">
+                    <label for="importe-movimiento">Importe</label>
+                    <input id="importe-movimiento" type="number" min="1" step="1" @bind="importe" />
+                </div>
+                <div class="campo-abm">
+                    <label for="concepto-movimiento">Concepto</label>
+                    <input id="concepto-movimiento" maxlength="250" @bind="concepto" />
+                </div>
+            </div>
+            <div class="acciones-formulario">
+                <button type="button" class="btn btn-primary" @onclick="RegistrarMovimiento">Registrar movimiento</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="Cerrar">Cerrar caja</button>
+            </div>
+            <h2>Movimientos</h2>
+            <TablaDatos Id="tabla-movimientos-caja" Datos="abierta.Movimientos">
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Medio</th><th>Importe</th><th>Usuario</th></tr></thead>
+                <tbody>
+                    @foreach (var movimiento in abierta.Movimientos)
+                    {
+                        <tr>
+                            <td data-order="@movimiento.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(movimiento.Fecha)</td>
+                            <td>@movimiento.Tipo</td>
+                            <td>@movimiento.Concepto</td>
+                            <td>@movimiento.MedioPago</td>
+                            <td data-order="@movimiento.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(movimiento.Importe)</td>
+                            <td>@movimiento.Usuario</td>
+                        </tr>
+                    }
+                </tbody>
+            </TablaDatos>
+        }
+        <h2>Cajas cerradas</h2>
+        <TablaDatos Id="tabla-cajas-cerradas" Datos="cerradas">
+            <thead><tr><th>Apertura</th><th>Cierre</th><th>Monto inicial</th><th>Saldo</th><th>Abrió</th><th>Cerró</th></tr></thead>
+            <tbody>
+                @foreach (var caja in cerradas)
+                {
+                    <tr>
+                        <td data-order="@caja.FechaApertura.ToString("yyyyMMddHHmmss")">@Fecha(caja.FechaApertura)</td>
+                        <td data-order="@(caja.FechaCierre?.ToString("yyyyMMddHHmmss"))">@(caja.FechaCierre is DateTime cierre ? Fecha(cierre) : "")</td>
+                        <td data-order="@caja.MontoInicial.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(caja.MontoInicial)</td>
+                        <td data-order="@((caja.SaldoCierre ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))">@Gs(caja.SaldoCierre ?? 0)</td>
+                        <td>@caja.UsuarioApertura</td>
+                        <td>@caja.UsuarioCierre</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

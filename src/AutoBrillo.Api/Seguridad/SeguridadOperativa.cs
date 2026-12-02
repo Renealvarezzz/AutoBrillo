@@ -8,7 +8,8 @@ namespace AutoBrillo.Api.Seguridad;
 /// <summary>
 /// Roles de la operación del lavadero.
 /// Administrador: todo, incluidas anulaciones, comisiones y el ABM.
-/// Supervisor y Caja: lavados (alta, edición y cierre), ventas y cobros. No anulan.
+/// Supervisor: lavados, ventas y cobros de ventas a crédito. No abre la caja ni cobra al contado.
+/// Caja: lo mismo que Supervisor, más abrir, mover y cerrar la caja, y cobrar al contado.
 /// Stock: compras, inventario y la lectura de personas y productos que esas pantallas necesitan.
 /// Funcionario: solo sus lavados y comisiones. No opera la caja ni registra lavados.
 /// </summary>
@@ -21,6 +22,7 @@ public static class RolesAutoBrillo
     public const string Funcionario = "Funcionario";
     public const string AdminStock = "Administrador,Stock";
     public const string Operacion = "Administrador,Supervisor,Caja";
+    public const string AdministracionCaja = "Administrador,Caja";
     public const string LecturaCatalogo = "Administrador,Supervisor,Caja,Stock";
 }
 
