@@ -10,7 +10,29 @@ else {
 <div class="campo-abm"><label>Sector</label><select @bind="sector">@for(var i=1;i<=10;i++){<option value="@i">@i</option>}</select></div>
 <div class="campo-abm"><label>Horario</label><input type="datetime-local" @bind="fecha" /></div>
 <div class="campo-abm"><label>Servicio</label><select @bind="servicio"><option value="0">Seleccionar...</option>@foreach(var p in productos.Where(x=>x.Activo&&x.Tipos.Contains("Servicio"))){<option value="@p.Id_Productos">@p.Descripcion</option>}</select></div>
-<div class="campo-abm"><label>Adicional(es)</label><select multiple @bind="adicionalesSeleccionados">@foreach(var p in productos.Where(x=>x.Activo&&x.Tipos.Contains("Adicional"))){<option value="@p.Id_Productos">@p.Descripcion</option>}</select></div>
-<div class="campo-abm"><label>Funcionario(s)</label><select multiple @bind="funcionariosSeleccionados">@foreach(var p in funcionarios){<option value="@p.Id_Personas">@p.Nombre</option>}</select></div></div>
+<div class="campo-abm selector-tipos"><label id="etiqueta-adicionales">Adicional(es)</label>
+<div class="lista-chequeo lista-checks" role="group" aria-labelledby="etiqueta-adicionales">
+@foreach (var p in productos.Where(x => x.Activo && x.Tipos.Contains("Adicional")))
+{
+    var idAdicional = p.Id_Productos;
+    var adicionalMarcado = adicionalesSeleccionados.Contains(idAdicional);
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="@($"adicional-{idAdicional}")" checked="@adicionalMarcado" @onchange="() => AlternarAdicional(idAdicional)" />
+        <label class="form-check-label" for="@($"adicional-{idAdicional}")">@p.Descripcion</label>
+    </div>
+}
+</div></div>
+<div class="campo-abm selector-tipos"><label id="etiqueta-funcionarios">Funcionario(s)</label>
+<div class="lista-chequeo lista-checks" role="group" aria-labelledby="etiqueta-funcionarios">
+@foreach (var p in funcionarios)
+{
+    var idFuncionario = p.Id_Personas;
+    var funcionarioMarcado = funcionariosSeleccionados.Contains(idFuncionario);
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="@($"funcionario-{idFuncionario}")" checked="@funcionarioMarcado" @onchange="() => AlternarFuncionario(idFuncionario)" />
+        <label class="form-check-label" for="@($"funcionario-{idFuncionario}")">@p.Nombre</label>
+    </div>
+}
+</div></div></div>
 <div class="acciones-formulario"><button type="button" class="btn btn-primary" @onclick="Registrar">@(idEdicion == 0 ? "Registrar lavado" : "Guardar cambios")</button>@if(idEdicion != 0){<button type="button" class="btn btn-outline-secondary" @onclick="Limpiar">Cancelar edición</button>}</div>
 <h2>Lavados registrados</h2><TablaDatos Id="tabla-lavados" Datos="lavados"><thead><tr><th>Hora</th><th>Vehículo / cliente</th><th>Sector</th><th>Servicios</th><th>Funcionarios</th><th>Estado</th><th class="acciones-tabla">Acciones</th></tr></thead><tbody>@foreach(var l in lavados){<tr><td data-order="@l.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(l.Fecha)</td><td>@l.Vehiculo · @l.Cliente</td><td>@l.Sector</td><td>@string.Join(", ",l.Servicios.Select(x=>x.Producto))</td><td>@string.Join(", ",l.Participantes.Select(x=>x.Nombre))</td><td>@l.Estado</td><td class="acciones-tabla"><div class="btn-group btn-group-sm" role="group">@if(l.Estado=="Registrado"){<button type="button" class="btn btn-sm btn-outline-success" title="Terminar" aria-label="Terminar lavado" @onclick="()=>Finalizar(l)"><i class="bi bi-check2-circle" aria-hidden="true"></i></button><button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar lavado" @onclick="()=>Editar(l)"><i class="bi bi-pencil" aria-hidden="true"></i></button>}@if(esAdministrador && l.Estado is "Registrado" or "Terminado"){<button type="button" class="btn btn-sm btn-outline-danger" title="Cancelar" aria-label="Cancelar lavado" @onclick="()=>Cancelar(l)"><i class="bi bi-x-circle" aria-hidden="true"></i></button>}</div></td></tr>}</tbody></TablaDatos></div> }

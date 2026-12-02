@@ -27,6 +27,26 @@ public class BotonesAccionMarkupTests
     }
 
     [Fact]
+    public void Lavados_elige_adicionales_y_funcionarios_con_casillas()
+    {
+        var contenido = File.ReadAllText(Path.Combine(EncontrarProyecto(), "src", "AutoBrillo.Web", "Pages", "Lavados.razor"));
+        var guia = File.ReadAllText(Path.Combine(EncontrarProyecto(), "docs", "guia-interfaz.md"));
+
+        Assert.Contains("lista-chequeo", contenido);
+        Assert.Contains("lista-checks", contenido);
+        Assert.Contains("form-check-input", contenido);
+        Assert.Contains("form-check-label", contenido);
+        Assert.Contains("type=\"checkbox\"", contenido);
+        Assert.Contains("etiqueta-adicionales", contenido);
+        Assert.Contains("etiqueta-funcionarios", contenido);
+        Assert.DoesNotContain("<select multiple", contenido);
+        Assert.DoesNotContain("<option", contenido.Split("Adicional(es)")[1].Split("Lavados registrados")[0]);
+        Assert.Contains("btn-sm", guia);
+        Assert.Contains("btn-group", guia);
+        Assert.Contains("Inter", guia);
+    }
+
+    [Fact]
     public void Lavados_usa_el_mismo_grupo_compacto_en_acciones()
     {
         var contenido = File.ReadAllText(Path.Combine(EncontrarProyecto(), "src", "AutoBrillo.Web", "Pages", "Lavados.razor"));
