@@ -24,6 +24,7 @@ public class ComprasController(IRepositorioCompras compras) : ControllerBase
         c.Total,
         c.Estado,
         c.MotivoAnulacion,
+        UsuarioAnulacion = c.UsuarioAnulacion?.Nombre,
         c.FechaAnulacion,
         Detalles = c.Detalles.Select(d => new { d.Id_Productos, Producto = d.Producto?.Descripcion, d.Cantidad, d.PrecioUnitario, d.Subtotal })
     }));

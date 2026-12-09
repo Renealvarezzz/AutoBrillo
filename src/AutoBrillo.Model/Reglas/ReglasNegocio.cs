@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AutoBrillo.Model.Reglas;
 
 /// <summary>Error de una regla de negocio; la API lo devuelve como 400 con el mensaje.</summary>
@@ -12,12 +14,34 @@ public static class ReglasNegocio
     public const string Entrada = "Entrada";
     public const string Salida = "Salida";
 
-    public static decimal CalcularComision(decimal importeVenta, decimal porcentaje, int participantes)
+    public static decimal CalcularComision(decimal importeVenta, decimal porcentaje, int participantes) =>
+        RepartirComision(importeVenta, porcentaje, participantes)[0];
+
+    /// <summary>
+    /// Reparte la comisión en guaraníes enteros. El resto de la división
+    /// se asigna de a un guaraní a las primeras partes, para que la suma cierre.
+    /// </summary>
+    public static IReadOnlyList<decimal> RepartirComision(decimal importeVenta, decimal porcentaje, int participantes)
     {
         ValidarImporte(importeVenta, "El importe de la venta");
         if (porcentaje < 0 || porcentaje > 100) throw new ReglaNegocioException("El porcentaje debe estar entre 0 y 100.");
         if (participantes <= 0) throw new ReglaNegocioException("El lavado debe tener al menos un funcionario participante.");
-        return decimal.Round(importeVenta * porcentaje / 100m / participantes, 2, MidpointRounding.AwayFromZero);
+        var total = decimal.Round(importeVenta * porcentaje / 100m, 0, MidpointRounding.AwayFromZero);
+        var baseParte = decimal.Truncate(total / participantes);
+        var resto = (int)(total - baseParte * participantes);
+        var partes = new decimal[participantes];
+        for (var i = 0; i < participantes; i++)
+            partes[i] = baseParte + (i < resto ? 1m : 0m);
+        return partes;
+    }
+
+    /// <summary>Entero con punto de miles, como se muestran los guaraníes.</summary>
+    public static string TextoEntero(decimal valor)
+    {
+        var cultura = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        cultura.NumberFormat.NumberGroupSeparator = ".";
+        cultura.NumberFormat.NumberDecimalSeparator = ",";
+        return decimal.Truncate(valor).ToString("#,0", cultura);
     }
 
     /// <summary>
@@ -127,7 +151,7 @@ public static class ReglasNegocio
     }
 
     /// <summary>Devuelve el stock resultante de una entrada o salida. No permite stock negativo ni fracciones.</summary>
-    public static decimal AplicarMovimiento(decimal stockActual, string tipo, decimal cantidad)
+    public static decimal AplicarMovimiento(decimal stockActual, string tipo, decimal cantidad, string? producto = null)
     {
         ValidarCantidad(cantidad);
         var resultado = tipo switch
@@ -136,7 +160,11 @@ public static class ReglasNegocio
             Salida => stockActual - cantidad,
             _ => throw new ReglaNegocioException("El tipo de movimiento debe ser Entrada o Salida.")
         };
-        if (resultado < 0) throw new ReglaNegocioException($"Stock insuficiente: hay {stockActual:N0} y se pidieron {cantidad:N0}.");
+        if (resultado < 0)
+        {
+            var quien = string.IsNullOrWhiteSpace(producto) ? "Stock insuficiente" : $"Stock insuficiente de «{producto.Trim()}»";
+            throw new ReglaNegocioException($"{quien}: hay {TextoEntero(stockActual)} y se pidieron {TextoEntero(cantidad)}.");
+        }
         return resultado;
     }
 

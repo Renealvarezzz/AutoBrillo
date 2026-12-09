@@ -59,5 +59,6 @@ public class CajaController(IRepositorioSprintTres repo) : ControllerBase
         caja.FechaApertura,
         caja.FechaCierre,
         caja.UsuarioApertura?.Nombre ?? "",
-        caja.UsuarioCierre?.Nombre);
+        caja.UsuarioCierre?.Nombre,
+        caja.Movimientos.OrderBy(x => x.Fecha).Select(x => new MovimientoCajaResponse(x.Fecha, x.Tipo, x.Concepto, x.Importe, x.MedioPago, x.Usuario?.Nombre ?? "")).ToList());
 }

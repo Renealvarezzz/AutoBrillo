@@ -53,6 +53,18 @@ public class Pbi013CajaTests
     }
 
     [Fact]
+    public async Task Un_egreso_no_puede_dejar_el_medio_en_negativo()
+    {
+        await using var ambito = await Ambito.CrearAsync();
+        await ambito.Sprint.AbrirCajaAsync(100000m, ambito.UsuarioId, CancellationToken.None);
+        var rechazo = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarMovimientoCajaAsync("Egreso", "Retiro de más", 100001m, "Efectivo", ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("Efectivo", rechazo.Message);
+        var sinDebito = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarMovimientoCajaAsync("Egreso", "Débito inexistente", 1m, "Débito", ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("Débito", sinDebito.Message);
+        Assert.Empty(await ambito.Db.CajasMovimientos.ToListAsync());
+    }
+
+    [Fact]
     public async Task El_cobro_al_contado_entra_en_la_caja_con_su_medio_y_el_credito_no()
     {
         await using var ambito = await Ambito.CrearAsync();

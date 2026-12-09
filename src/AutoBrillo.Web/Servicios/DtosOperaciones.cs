@@ -12,6 +12,7 @@ public class VehiculoDto
     public int Id_Vehiculos { get; set; }
     public int Id_Personas { get; set; }
     public string? Cliente { get; set; }
+    public bool ClienteActivo { get; set; }
     public int Id_Tipos_Vehiculos { get; set; }
     public string? TipoVehiculo { get; set; }
     public string Patente { get; set; } = string.Empty;
@@ -30,6 +31,7 @@ public class PrecioServicioDto
     public string? TipoVehiculo { get; set; }
     public decimal Precio { get; set; }
     public DateTime FechaActualizacion { get; set; }
+    public bool Vigente { get; set; }
 }
 
 public class ServicioInsumoDto
@@ -81,5 +83,17 @@ public class CompraDto
     public decimal Total { get; set; }
     public string Estado { get; set; } = "";
     public string? MotivoAnulacion { get; set; }
+    public string? UsuarioAnulacion { get; set; }
     public List<LineaDto> Detalles { get; set; } = [];
+}
+
+public class FaltanteStockDto
+{
+    public int Id_Lavados { get; set; }
+    public string? Producto { get; set; }
+    public string? Servicio { get; set; }
+    public decimal CantidadPedida { get; set; }
+    public decimal CantidadDescontada { get; set; }
+    public decimal CantidadFaltante { get; set; }
+    public string Estado { get; set; } = "";
 }

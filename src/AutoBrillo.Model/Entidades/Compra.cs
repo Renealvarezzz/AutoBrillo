@@ -18,6 +18,7 @@ public class Compra : IOperacionAnulable
     public int Id_Usuarios { get; set; }
     public DateTime? FechaAnulacion { get; set; }
     public int? Id_Usuarios_Anulacion { get; set; }
+    public Usuario? UsuarioAnulacion { get; set; }
     public string? MotivoAnulacion { get; set; }
     public int Id_Personas { get; set; }
     public Persona? Proveedor { get; set; }

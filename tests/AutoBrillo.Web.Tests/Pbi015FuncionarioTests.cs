@@ -177,7 +177,7 @@ public class Pbi015FuncionarioTests
         public Task<List<Lavado>> ObtenerLavadosAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<Lavado> RegistrarLavadoAsync(Lavado lavado, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<Lavado> ActualizarLavadoAsync(int id, Lavado entrada, CancellationToken ct) => throw new NotSupportedException();
-        public Task FinalizarLavadoAsync(int id, int usuario, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> FinalizarLavadoAsync(int id, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task AnularLavadoAsync(int id, string motivo, int usuario, CancellationToken ct) => throw new NotSupportedException();
         public Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<Venta> RegistrarVentaAsync(Venta venta, int usuario, CancellationToken ct) => throw new NotSupportedException();

@@ -2,14 +2,15 @@ using System.Security.Claims;
 using AutoBrillo.Model.Reglas;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 
 namespace AutoBrillo.Api.Seguridad;
 
 /// <summary>
 /// Roles de la operación del lavadero.
 /// Administrador: todo, incluidas anulaciones, comisiones y el ABM.
-/// Supervisor: lavados, ventas y cobros de ventas a crédito. No abre la caja ni cobra al contado.
-/// Caja: lo mismo que Supervisor, más abrir, mover y cerrar la caja, y cobrar al contado.
+/// Supervisor: modifica lavados y reasigna funcionarios. No los registra (CA-8.1) ni abre la caja ni cobra al contado.
+/// Caja: registra lavados y, junto con el Administrador, cobra al contado, abre, mueve y cierra la caja.
 /// Stock: compras, inventario y la lectura de personas y productos que esas pantallas necesitan.
 /// Funcionario: solo sus lavados y comisiones. No opera la caja ni registra lavados.
 /// </summary>
@@ -49,6 +50,21 @@ public class FiltroReglasNegocio : IExceptionFilter
         {
             context.Result = new BadRequestObjectResult(new { mensaje = error.Message });
             context.ExceptionHandled = true;
+            return;
+        }
+
+        var texto = context.Exception.InnerException?.Message ?? context.Exception.Message;
+        if (context.Exception is DbUpdateException && (texto.Contains("22001", StringComparison.OrdinalIgnoreCase) || texto.Contains("too long", StringComparison.OrdinalIgnoreCase) || texto.Contains("character varying", StringComparison.OrdinalIgnoreCase)))
+        {
+            context.Result = new BadRequestObjectResult(new { mensaje = "Uno de los datos supera el largo permitido." });
+            context.ExceptionHandled = true;
         }
     }
+}
+
+/// <summary>Límites de texto alineados con las columnas, para responder 400 en lugar de un error del servidor.</summary>
+public static class ValidacionTexto
+{
+    public static string? Exceso(string? valor, int maximo, string campo) =>
+        valor is not null && valor.Length > maximo ? $"El campo {campo} admite hasta {maximo} caracteres." : null;
 }

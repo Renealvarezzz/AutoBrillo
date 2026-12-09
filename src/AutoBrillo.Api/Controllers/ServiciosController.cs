@@ -24,7 +24,21 @@ public class ServiciosController(IRepositorioCatalogos catalogos, IRepositorioSe
         p.Id_Tipos_Vehiculos,
         TipoVehiculo = p.TipoVehiculo?.Descripcion,
         p.Precio,
-        p.FechaActualizacion
+        p.FechaActualizacion,
+        p.Vigente
+    }));
+
+    [HttpGet("precios-servicios/historial")]
+    public async Task<IActionResult> HistorialPrecios(CancellationToken ct) => Ok((await catalogos.ObtenerHistorialPreciosAsync(ct)).Select(p => new
+    {
+        p.Id_Precios_Servicios,
+        p.Id_Productos,
+        Producto = p.Producto?.Descripcion,
+        p.Id_Tipos_Vehiculos,
+        TipoVehiculo = p.TipoVehiculo?.Descripcion,
+        p.Precio,
+        p.FechaActualizacion,
+        p.Vigente
     }));
 
     [HttpPut("precios-servicios")]

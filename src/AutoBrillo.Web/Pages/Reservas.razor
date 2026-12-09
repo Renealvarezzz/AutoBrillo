@@ -17,20 +17,22 @@ else
         <p>Cada reserva dura una hora. A los 30 minutos sin llegada el sector queda libre y la reserva pasa a «No se presentó».</p>
         <div class="grilla-campos">
             <div class="campo-abm">
-                <label for="reserva-cliente">Cliente</label>
+                <label for="reserva-buscar-cliente">Cliente</label>
+                <input id="reserva-buscar-cliente" placeholder="Buscar cliente" @bind="filtroCliente" @bind:event="oninput" />
                 <select id="reserva-cliente" @bind="idCliente" @bind:after="AlCambiarCliente">
                     <option value="0">Seleccionar...</option>
-                    @foreach (var cliente in clientes)
+                    @foreach (var cliente in ClientesVisibles)
                     {
                         <option value="@cliente.Id_Personas">@cliente.Nombre</option>
                     }
                 </select>
             </div>
             <div class="campo-abm">
-                <label for="reserva-vehiculo">Vehículo</label>
+                <label for="reserva-buscar-vehiculo">Vehículo</label>
+                <input id="reserva-buscar-vehiculo" placeholder="Buscar patente" @bind="filtroVehiculo" @bind:event="oninput" />
                 <select id="reserva-vehiculo" @bind="idVehiculo">
                     <option value="0">Seleccionar...</option>
-                    @foreach (var vehiculo in vehiculosDelCliente)
+                    @foreach (var vehiculo in VehiculosVisibles)
                     {
                         <option value="@vehiculo.Id_Vehiculos">@vehiculo.Patente</option>
                     }

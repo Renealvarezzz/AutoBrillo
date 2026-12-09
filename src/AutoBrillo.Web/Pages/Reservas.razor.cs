@@ -12,13 +12,24 @@ public partial class Reservas
     private DateTime inicio;
     private DateTime dia;
     private bool horarioListo;
+    private string filtroCliente = "";
+    private string filtroVehiculo = "";
 
-    private IEnumerable<VehiculoDto> vehiculosDelCliente => vehiculos.Where(x => x.Id_Personas == idCliente);
+    private IEnumerable<PersonaDto> ClientesVisibles => clientes.Where(x => Coincide(filtroCliente, x.Nombre));
+    private IEnumerable<VehiculoDto> vehiculosDelCliente => vehiculos.Where(x => x.Id_Personas == idCliente && x.Activo && x.ClienteActivo);
+    private IEnumerable<VehiculoDto> VehiculosVisibles => vehiculosDelCliente.Where(x => Coincide(filtroVehiculo, x.Patente));
+
+    private static bool Coincide(string filtro, params string?[] textos)
+    {
+        var texto = filtro.Trim();
+        if (texto.Length == 0) return true;
+        return textos.Any(t => t?.Contains(texto, StringComparison.OrdinalIgnoreCase) == true);
+    }
 
     protected override async Task CargarAsync()
     {
         clientes = (await Gestion.ObtenerPersonasAsync() ?? []).Where(x => x.Activo && x.Tipos.Contains("Cliente")).ToList();
-        vehiculos = (await Operaciones.ObtenerAsync<List<VehiculoDto>>("api/vehiculos") ?? []).Where(x => x.Activo).ToList();
+        vehiculos = (await Operaciones.ObtenerAsync<List<VehiculoDto>>("api/vehiculos") ?? []).Where(x => x.Activo && x.ClienteActivo).ToList();
         await CargarAgendaAsync(null);
     }
 

@@ -70,6 +70,7 @@ public class VehiculosController(IRepositorioVehiculos vehiculos, IRepositorioCa
         v.Id_Vehiculos,
         v.Id_Personas,
         Cliente = v.Cliente?.Nombre,
+        ClienteActivo = v.Cliente?.Activo == true,
         v.Id_Tipos_Vehiculos,
         TipoVehiculo = v.TipoVehiculo?.Descripcion,
         v.Patente,

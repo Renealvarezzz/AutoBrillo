@@ -2,7 +2,7 @@ namespace AutoBrillo.Web.Servicios;
 public class LavadoSprintDto
 {
     public int Id_Lavados { get; set; } public int Id_Vehiculos { get; set; } public string Vehiculo { get; set; } = ""; public string Cliente { get; set; } = "";
-    public int Sector { get; set; } public DateTime Fecha { get; set; } public string Estado { get; set; } = ""; public int? Id_Reservas { get; set; }
+    public int Sector { get; set; } public DateTime Fecha { get; set; } public string Estado { get; set; } = ""; public string? MotivoAnulacion { get; set; } public string? UsuarioAnulacion { get; set; } public bool TieneVentaActiva { get; set; } public int? Id_Reservas { get; set; }
     public List<ParticipanteSprintDto> Participantes { get; set; } = []; public List<ServicioLavadoSprintDto> Servicios { get; set; } = [];
 }
 public class ParticipanteSprintDto { public int Id_Personas { get; set; } public string Nombre { get; set; } = ""; }
@@ -10,7 +10,7 @@ public class ServicioLavadoSprintDto { public int Id_Productos { get; set; } pub
 public class VentaSprintDto
 {
     public int Id_Ventas { get; set; } public int? Id_Lavados { get; set; } public DateTime Fecha { get; set; } public string Condicion { get; set; } = ""; public string Usuario { get; set; } = "";
-    public decimal Total { get; set; } public decimal Cobrado { get; set; } public string Estado { get; set; } = "";
+    public decimal Total { get; set; } public decimal Cobrado { get; set; } public string Estado { get; set; } = ""; public string? MotivoAnulacion { get; set; } public string? UsuarioAnulacion { get; set; }
     public List<LineaDto> Detalles { get; set; } = [];
 }
 public class ComisionesSprintDto { public decimal Porcentaje { get; set; } public List<ComisionSprintDto> Items { get; set; } = []; }
@@ -33,7 +33,7 @@ public class CajaAbiertaDto
 }
 public class SaldoMedioDto { public string Medio { get; set; } = ""; public decimal Saldo { get; set; } }
 public class MovimientoCajaDto { public DateTime Fecha { get; set; } public string Tipo { get; set; } = ""; public string Concepto { get; set; } = ""; public decimal Importe { get; set; } public string MedioPago { get; set; } = ""; public string Usuario { get; set; } = ""; }
-public class CajaCerradaDto { public decimal MontoInicial { get; set; } public decimal? SaldoCierre { get; set; } public DateTime FechaApertura { get; set; } public DateTime? FechaCierre { get; set; } public string UsuarioApertura { get; set; } = ""; public string? UsuarioCierre { get; set; } }
+public class CajaCerradaDto { public int Id_Cajas { get; set; } public decimal MontoInicial { get; set; } public decimal? SaldoCierre { get; set; } public DateTime FechaApertura { get; set; } public DateTime? FechaCierre { get; set; } public string UsuarioApertura { get; set; } = ""; public string? UsuarioCierre { get; set; } public List<MovimientoCajaDto> Movimientos { get; set; } = []; }
 public class AgendaDto { public DateTime Ahora { get; set; } public List<ReservaDto> Reservas { get; set; } = []; }
 public class ReservaDto
 {

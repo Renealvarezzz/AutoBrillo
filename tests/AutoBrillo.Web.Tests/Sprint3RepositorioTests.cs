@@ -90,6 +90,89 @@ public class Sprint3RepositorioTests
         Assert.True(segundo.Vigente);
         Assert.Equal(52000m, await ambito.Operativo.ResolverPrecioAsync(ambito.ServicioId, ambito.TipoVehiculoId, CancellationToken.None));
         Assert.Equal(52000m, (await ambito.Catalogos.ObtenerPreciosAsync()).Single(x => x.Id_Productos == ambito.ServicioId).Precio);
+        var historial = await ambito.Catalogos.ObtenerHistorialPreciosAsync();
+        Assert.Contains(historial, x => !x.Vigente && x.Precio == 45000m);
+        Assert.Contains(historial, x => x.Vigente && x.Precio == 52000m);
+    }
+
+    [Fact]
+    public async Task Terminar_un_lavado_sin_stock_registra_el_faltante_y_nombra_el_servicio()
+    {
+        await using var ambito = await Ambito.CrearAsync();
+        var insumo = await ambito.Db.Productos.SingleAsync(x => x.Id_Productos == ambito.InsumoId);
+        insumo.StockActual = 1;
+        await ambito.Db.SaveChangesAsync();
+        var lavado = await ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(new DateTime(2026, 3, 14, 9, 0, 0), 1), ambito.UsuarioId, CancellationToken.None);
+
+        var avisos = await ambito.Sprint.FinalizarLavadoAsync(lavado.Id_Lavados, ambito.UsuarioId, CancellationToken.None);
+
+        Assert.Equal("Terminado", (await ambito.Db.Lavados.SingleAsync(x => x.Id_Lavados == lavado.Id_Lavados)).Estado);
+        Assert.Contains("Agua", Assert.Single(avisos));
+        Assert.Equal(0m, (await ambito.Db.Productos.SingleAsync(x => x.Id_Productos == ambito.InsumoId)).StockActual);
+        var movimiento = await ambito.Db.MovimientosStock.SingleAsync(x => x.Origen == "Lavado");
+        Assert.Equal(1m, movimiento.Cantidad);
+        Assert.Equal("Lavado completo", movimiento.Observacion);
+        var faltante = await ambito.Db.FaltantesStock.SingleAsync();
+        Assert.Equal("Pendiente", faltante.Estado);
+        Assert.Equal(1m, faltante.CantidadFaltante);
+
+        await ambito.Sprint.AnularLavadoAsync(lavado.Id_Lavados, "se canceló el trabajo", ambito.UsuarioId, CancellationToken.None);
+        Assert.Equal(1m, (await ambito.Db.Productos.SingleAsync(x => x.Id_Productos == ambito.InsumoId)).StockActual);
+        Assert.Equal("Anulado", (await ambito.Db.FaltantesStock.SingleAsync()).Estado);
+    }
+
+    [Fact]
+    public async Task No_se_vende_un_insumo_de_uso_interno_ni_se_ajusta_el_stock_de_un_servicio()
+    {
+        await using var ambito = await Ambito.CrearAsync();
+        var venta = new Venta { Condicion = "Contado", Detalles = [new VentaDetalle { Id_Productos = ambito.InsumoId, Cantidad = 1 }] };
+        var rechazo = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarVentaAsync(venta, ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("uso interno", rechazo.Message);
+        Assert.Equal(10m, (await ambito.Db.Productos.SingleAsync(x => x.Id_Productos == ambito.InsumoId)).StockActual);
+
+        var inventario = new RepositorioInventario(ambito.Db, ambito.Operativo);
+        var ajuste = await Assert.ThrowsAsync<ReglaNegocioException>(() => inventario.RegistrarMovimientoAsync(ambito.ServicioId, ReglasNegocio.Entrada, "Ajuste positivo", 1, null, ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("no maneja stock", ajuste.Message);
+        Assert.Equal(0m, (await ambito.Db.Productos.SingleAsync(x => x.Id_Productos == ambito.ServicioId)).StockActual);
+
+        var errorStock = await Assert.ThrowsAsync<ReglaNegocioException>(() => inventario.RegistrarMovimientoAsync(ambito.InsumoId, ReglasNegocio.Salida, "Ajuste negativo", 999, null, ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("Agua", errorStock.Message);
+    }
+
+    [Fact]
+    public async Task Con_venta_activa_solo_se_reasignan_funcionarios_y_se_reparte_la_comision()
+    {
+        await using var ambito = await Ambito.CrearAsync();
+        var lavado = await ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(new DateTime(2026, 3, 15, 9, 0, 0), 2), ambito.UsuarioId, CancellationToken.None);
+        await ambito.Sprint.RegistrarVentaAsync(ambito.NuevaVenta(lavado.Id_Lavados), ambito.UsuarioId, CancellationToken.None);
+        var otroSector = ambito.NuevoLavado(lavado.Fecha, 6);
+        var bloqueado = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.ActualizarLavadoAsync(lavado.Id_Lavados, otroSector, CancellationToken.None));
+        Assert.Contains("venta activa", bloqueado.Message);
+
+        var tipo = await ambito.Db.TiposPersonas.SingleAsync(x => x.Descripcion == "Funcionario");
+        var otro = new Persona { Nombre = "Marta", Documento = "3", Activo = true, Tipos = [tipo] };
+        ambito.Db.Personas.Add(otro);
+        await ambito.Db.SaveChangesAsync();
+        var entrada = ambito.NuevoLavado(lavado.Fecha, lavado.Sector);
+        entrada.Participantes.Add(new LavadoParticipante { Id_Personas = otro.Id_Personas });
+        await ambito.Sprint.ActualizarLavadoAsync(lavado.Id_Lavados, entrada, CancellationToken.None);
+
+        var comisiones = await ambito.Db.Comisiones.Where(x => !x.Anulada).OrderBy(x => x.Id_Personas).ToListAsync();
+        Assert.Equal(2, comisiones.Count);
+        Assert.Equal(16500m, comisiones.Sum(x => x.Importe));
+        Assert.All(comisiones, c => Assert.Equal(c.Importe, decimal.Truncate(c.Importe)));
+    }
+
+    [Fact]
+    public async Task El_mismo_vehiculo_no_entra_en_dos_lavados_activos_a_la_vez()
+    {
+        await using var ambito = await Ambito.CrearAsync();
+        var inicio = new DateTime(2026, 3, 16, 9, 0, 0);
+        await ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(inicio, 1), ambito.UsuarioId, CancellationToken.None);
+        var pisado = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(inicio.AddMinutes(20), 2), ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("vehículo", pisado.Message);
+        var siguiente = await ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(inicio.AddHours(1), 2), ambito.UsuarioId, CancellationToken.None);
+        Assert.True(siguiente.Id_Lavados > 0);
     }
 
     [Fact]

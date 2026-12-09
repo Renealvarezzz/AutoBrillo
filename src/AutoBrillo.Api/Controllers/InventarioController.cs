@@ -29,6 +29,22 @@ public class InventarioController(IRepositorioInventario inventario) : Controlle
             m.Id_Usuarios
         }));
 
+    [HttpGet("faltantes")]
+    public async Task<IActionResult> Faltantes(CancellationToken ct) =>
+        Ok((await inventario.ObtenerFaltantesPendientesAsync(ct)).Select(f => new
+        {
+            f.Id_Faltantes_Stock,
+            f.Id_Lavados,
+            f.Id_Productos,
+            Producto = f.Producto?.Descripcion,
+            Servicio = f.Servicio?.Descripcion,
+            f.CantidadPedida,
+            f.CantidadDescontada,
+            f.CantidadFaltante,
+            f.Fecha,
+            f.Estado
+        }));
+
     [HttpPost]
     public async Task<IActionResult> Registrar(MovimientoStockRequest request, CancellationToken ct)
     {

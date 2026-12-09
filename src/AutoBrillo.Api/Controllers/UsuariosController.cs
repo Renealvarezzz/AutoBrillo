@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using AutoBrillo.Api.Contratos;
+using AutoBrillo.Api.Seguridad;
 using AutoBrillo.Model.Entidades;
 using AutoBrillo.Model.Reglas;
 using AutoBrillo.Repository.Repositorios;
@@ -27,7 +28,9 @@ public class UsuariosController(IUserRepository usuarios, IRolRepository roles, 
         if (request.Password.Length < 6)
             return BadRequest(new { mensaje = "La contraseña debe tener al menos 6 caracteres." });
         if (request.Id_Personas is 0) request.Id_Personas = null;
-        var nombre = request.Nombre.Trim();
+        var nombre = request.Nombre?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(nombre)) return BadRequest(new { mensaje = "El nombre es obligatorio." });
+        if (ValidacionTexto.Exceso(nombre, 100, "nombre") is string nombreLargo) return BadRequest(new { mensaje = nombreLargo });
         if (await usuarios.ExisteNombreAsync(nombre, cancellationToken))
             return Conflict(new { mensaje = "El nombre de usuario ya está registrado." });
 
@@ -49,7 +52,9 @@ public class UsuariosController(IUserRepository usuarios, IRolRepository roles, 
         var usuario = await usuarios.ObtenerPorIdAsync(id, cancellationToken);
         if (usuario is null) return NotFound(new { mensaje = "Usuario no encontrado." });
         if (request.Id_Personas is 0) request.Id_Personas = null;
-        var nombre = request.Nombre.Trim();
+        var nombre = request.Nombre?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(nombre)) return BadRequest(new { mensaje = "El nombre es obligatorio." });
+        if (ValidacionTexto.Exceso(nombre, 100, "nombre") is string nombreLargo) return BadRequest(new { mensaje = nombreLargo });
         if (await usuarios.ExisteNombreAsync(nombre, cancellationToken) && usuario.Nombre != nombre)
             return Conflict(new { mensaje = "El nombre de usuario ya está registrado." });
 

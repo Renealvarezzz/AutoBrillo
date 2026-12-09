@@ -13,6 +13,13 @@ window.abAdmin = {
         if (window.adminlte && typeof window.adminlte.initialize === "function") {
             window.adminlte.initialize();
         }
+    },
+    cerrarMenu: function () {
+        if (!window.matchMedia("(max-width: 991.98px)").matches) return;
+        if (!document.body.classList.contains("sidebar-open")) return;
+        var boton = document.querySelector("[data-lte-toggle='sidebar']");
+        if (boton) boton.click();
+        else document.body.classList.remove("sidebar-open");
     }
 };
 

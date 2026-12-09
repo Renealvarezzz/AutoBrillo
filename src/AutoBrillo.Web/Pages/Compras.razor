@@ -30,7 +30,7 @@ else
                         <tr>
                             <td>@c.Id_Compras</td><td data-order="@c.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(c.Fecha)</td><td>@c.Proveedor</td><td>@c.Comprobante</td>
                             <td>@string.Join(", ", c.Detalles.Select(d => $"{Gs(d.Cantidad)} x {d.Producto}"))</td><td data-order="@c.Total.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(c.Total)</td>
-                            <td><span class="estado-chip @(c.Estado == "Anulada" ? "alerta" : "ok")" title="@c.MotivoAnulacion">@c.Estado</span></td>
+                            <td><span class="estado-chip @(c.Estado == "Anulada" ? "alerta" : "ok")" title="@c.MotivoAnulacion">@(string.IsNullOrWhiteSpace(c.UsuarioAnulacion) ? c.Estado : $"{c.Estado} por {c.UsuarioAnulacion}")</span></td>
                             <td class="acciones-tabla">@if (esAdministrador && c.Estado != "Anulada") { <div class="btn-group btn-group-sm" role="group"><button type="button" class="btn btn-sm btn-outline-danger" title="Anular" aria-label="Anular compra" @onclick="() => Anular(c)"><i class="bi bi-x-circle" aria-hidden="true"></i></button></div> }</td>
                         </tr>
                     }

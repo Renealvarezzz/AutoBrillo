@@ -73,9 +73,9 @@
                         <tr>
                             <td>@producto.Id_Productos</td>
                             <td>@producto.Descripcion</td>
-                            <td data-order="@producto.PrecioDeCosto.ToString(System.Globalization.CultureInfo.InvariantCulture)">@producto.PrecioDeCosto.ToString("N0")</td>
-                            <td data-order="@producto.PrecioDeVenta.ToString(System.Globalization.CultureInfo.InvariantCulture)">@producto.PrecioDeVenta.ToString("N0")</td>
-                            <td data-order="@producto.StockActual.ToString(System.Globalization.CultureInfo.InvariantCulture)">@producto.StockActual.ToString("N0")</td>
+                            <td data-order="@producto.PrecioDeCosto.ToString(System.Globalization.CultureInfo.InvariantCulture)">@FormatoGuaranies.Gs(producto.PrecioDeCosto)</td>
+                            <td data-order="@producto.PrecioDeVenta.ToString(System.Globalization.CultureInfo.InvariantCulture)">@FormatoGuaranies.Gs(producto.PrecioDeVenta)</td>
+                            <td data-order="@producto.StockActual.ToString(System.Globalization.CultureInfo.InvariantCulture)">@FormatoGuaranies.Gs(producto.StockActual)</td>
                             <td>@string.Join(", ", producto.Tipos)</td>
                             <td>@(producto.Activo ? "Activo" : "Desactivado")</td>
                             <td class="acciones-tabla">

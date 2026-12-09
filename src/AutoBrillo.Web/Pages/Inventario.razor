@@ -14,7 +14,7 @@ else
         <div class="grilla-campos">
             <div class="campo-abm"><label>Producto</label>
                 <select @bind="nuevo.Id_Productos"><option value="0">Seleccionar...</option>
-                    @foreach (var p in productos.Where(x => x.Activo)) { <option value="@p.Id_Productos">@p.Descripcion (stock @Gs(p.StockActual))</option> }
+                    @foreach (var p in productos.Where(AjustaStock)) { <option value="@p.Id_Productos">@p.Descripcion (stock @Gs(p.StockActual))</option> }
                 </select></div>
             <div class="campo-abm"><label>Movimiento</label>
                 <select @bind="nuevo.Origen">
@@ -42,5 +42,19 @@ else
                     }
                 </tbody>
         </TablaDatos>
+        @if (faltantes.Count > 0)
+        {
+            <h2>Faltantes pendientes</h2>
+            <p>Quedaron al terminar un lavado sin stock suficiente. El lavado se completó y el stock no quedó negativo.</p>
+            <TablaDatos Id="tabla-faltantes" Datos="faltantes">
+                <thead><tr><th>Lavado</th><th>Insumo</th><th>Servicio</th><th>Pedido</th><th>Descontado</th><th>Faltante</th></tr></thead>
+                <tbody>
+                    @foreach (var f in faltantes)
+                    {
+                        <tr><td>#@f.Id_Lavados</td><td>@f.Producto</td><td>@f.Servicio</td><td>@Gs(f.CantidadPedida)</td><td>@Gs(f.CantidadDescontada)</td><td>@Gs(f.CantidadFaltante)</td></tr>
+                    }
+                </tbody>
+            </TablaDatos>
+        }
     </div>
 }

@@ -24,6 +24,7 @@ public partial class AutoBrilloDbContext
     public DbSet<Caja> Cajas => Set<Caja>();
     public DbSet<CajaMovimiento> CajasMovimientos => Set<CajaMovimiento>();
     public DbSet<Reserva> Reservas => Set<Reserva>();
+    public DbSet<FaltanteStock> FaltantesStock => Set<FaltanteStock>();
 
     private static void ConfigurarOperaciones(ModelBuilder modelBuilder)
     {
@@ -48,6 +49,7 @@ public partial class AutoBrilloDbContext
         compra.Property(x => x.Estado).HasMaxLength(20);
         compra.Property(x => x.MotivoAnulacion).HasMaxLength(250);
         compra.HasOne(x => x.Proveedor).WithMany().HasForeignKey(x => x.Id_Personas).OnDelete(DeleteBehavior.Restrict);
+        compra.HasOne(x => x.UsuarioAnulacion).WithMany().HasForeignKey(x => x.Id_Usuarios_Anulacion).OnDelete(DeleteBehavior.Restrict);
         compra.HasMany(x => x.Detalles).WithOne().HasForeignKey(x => x.Id_Compras).OnDelete(DeleteBehavior.Cascade);
 
         var detalle = modelBuilder.Entity<CompraDetalle>();
@@ -99,6 +101,7 @@ public partial class AutoBrilloDbContext
         lavado.HasMany(x => x.Servicios).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
         lavado.HasMany(x => x.Participantes).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
         lavado.HasMany(x => x.HistorialEstados).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
+        lavado.HasOne(x => x.UsuarioAnulacion).WithMany().HasForeignKey(x => x.Id_Usuarios_Anulacion).OnDelete(DeleteBehavior.Restrict);
         lavado.HasIndex(x => new { x.Sector, x.Fecha }).HasFilter("\"Estado\" = 'Registrado'").IsUnique();
 
         var lavadoServicio = modelBuilder.Entity<LavadoServicio>();
@@ -125,6 +128,7 @@ public partial class AutoBrilloDbContext
             .HasDatabaseName("ux_ventas_lavado_activa");
         venta.HasOne(x => x.Lavado).WithMany().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Restrict);
         venta.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
+        venta.HasOne(x => x.UsuarioAnulacion).WithMany().HasForeignKey(x => x.Id_Usuarios_Anulacion).OnDelete(DeleteBehavior.Restrict);
         venta.HasMany(x => x.Detalles).WithOne().HasForeignKey(x => x.Id_Ventas).OnDelete(DeleteBehavior.Cascade);
         venta.HasMany(x => x.Cobros).WithOne().HasForeignKey(x => x.Id_Ventas).OnDelete(DeleteBehavior.Cascade);
         venta.HasMany(x => x.Comisiones).WithOne(x => x.Venta).HasForeignKey(x => x.Id_Ventas).OnDelete(DeleteBehavior.Cascade);
@@ -170,6 +174,18 @@ public partial class AutoBrilloDbContext
         reserva.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.Id_Personas).OnDelete(DeleteBehavior.Restrict);
         reserva.HasOne(x => x.Vehiculo).WithMany().HasForeignKey(x => x.Id_Vehiculos).OnDelete(DeleteBehavior.Restrict);
         reserva.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
+
+        var faltante = modelBuilder.Entity<FaltanteStock>();
+        faltante.ToTable("faltantes_stock").HasKey(x => x.Id_Faltantes_Stock);
+        faltante.Property(x => x.CantidadPedida).HasPrecision(18, 0);
+        faltante.Property(x => x.CantidadDescontada).HasPrecision(18, 0);
+        faltante.Property(x => x.CantidadFaltante).HasPrecision(18, 0);
+        faltante.Property(x => x.Estado).HasMaxLength(20);
+        faltante.Property(x => x.Observacion).HasMaxLength(250);
+        faltante.HasOne(x => x.Producto).WithMany().HasForeignKey(x => x.Id_Productos).OnDelete(DeleteBehavior.Restrict);
+        faltante.HasOne(x => x.Servicio).WithMany().HasForeignKey(x => x.Id_Servicios).OnDelete(DeleteBehavior.Restrict);
+        faltante.HasOne<Lavado>().WithMany().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Restrict);
+        faltante.HasOne<Usuario>().WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
 
         foreach (var entidad in modelBuilder.Model.GetEntityTypes())
             foreach (var propiedad in entidad.GetProperties().Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)))

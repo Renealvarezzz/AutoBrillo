@@ -40,6 +40,19 @@ else
                     }
                 </tbody>
         </TablaDatos>
+        <h2>Historial de precios</h2>
+        <p>Precios anteriores y el vigente, con la fecha en que se aplicó cada uno.</p>
+        <TablaDatos Id="tabla-historial-precios" Datos="historial">
+            <thead><tr><th>Servicio</th><th>Tipo de vehículo</th><th>Precio</th><th>Desde</th><th>Estado</th></tr></thead>
+            <tbody>
+                @foreach (var p in historial)
+                {
+                    <tr>
+                        <td>@p.Producto</td><td>@p.TipoVehiculo</td><td data-order="@p.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(p.Precio)</td><td data-order="@p.FechaActualizacion.ToString("yyyyMMddHHmmss")">@Fecha(p.FechaActualizacion)</td><td>@(p.Vigente ? "Vigente" : "Anterior")</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
     </div>
 
     <div class="panel-abm separador-panel">

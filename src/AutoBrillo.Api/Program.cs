@@ -5,6 +5,7 @@ using AutoBrillo.Repository.Datos;
 using AutoBrillo.Repository.Repositorios;
 using AutoBrillo.Repository.Seguridad;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -40,7 +41,19 @@ builder.Services.AddScoped<IRepositorioVehiculos, RepositorioVehiculos>();
 builder.Services.AddScoped<IRepositorioServicios, RepositorioServicios>();
 builder.Services.AddScoped<IRepositorioSprintTres, RepositorioSprintTres>();
 builder.Services.AddSingleton<PasswordHasher>();
-builder.Services.AddControllers(opciones => opciones.Filters.Add<AutoBrillo.Api.Seguridad.FiltroReglasNegocio>());
+builder.Services.AddControllers(opciones => opciones.Filters.Add<AutoBrillo.Api.Seguridad.FiltroReglasNegocio>())
+    .ConfigureApiBehaviorOptions(opciones =>
+    {
+        opciones.InvalidModelStateResponseFactory = contexto =>
+        {
+            var mensajes = contexto.ModelState.Values
+                .SelectMany(entrada => entrada.Errors)
+                .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "Revisá los datos enviados." : error.ErrorMessage)
+                .Distinct()
+                .ToList();
+            return new BadRequestObjectResult(new { mensaje = mensajes.Count == 0 ? "Revisá los datos enviados." : string.Join(" ", mensajes) });
+        };
+    });
 
 // CORS define qué sitio web puede llamar a la API desde un navegador.
 // En producción WEB_ORIGIN contiene la URL pública de la web de Vercel.

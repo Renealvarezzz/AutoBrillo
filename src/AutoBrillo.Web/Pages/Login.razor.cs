@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Components;
 
 namespace AutoBrillo.Web.Pages;
@@ -75,9 +76,11 @@ public partial class Login
     private class Credenciales
     {
         /// <summary>Valor enlazado al campo Usuario.</summary>
+        [Required(ErrorMessage = "Ingresá el usuario.")]
         public string Nombre { get; set; } = string.Empty;
 
         /// <summary>Valor enlazado al campo Contraseña; solo se envía a la API al ingresar.</summary>
+        [Required(ErrorMessage = "Ingresá la contraseña.")]
         public string Password { get; set; } = string.Empty;
     }
 }

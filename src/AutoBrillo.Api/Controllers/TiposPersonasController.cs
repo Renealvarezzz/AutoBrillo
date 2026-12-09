@@ -1,4 +1,5 @@
 using AutoBrillo.Api.Contratos;
+using AutoBrillo.Api.Seguridad;
 using AutoBrillo.Model.Entidades;
 using AutoBrillo.Repository.Repositorios;
 using Microsoft.AspNetCore.Authorization;
@@ -18,8 +19,9 @@ public class TiposPersonasController(ITipoPersonaRepository tipos) : ControllerB
     [HttpPost]
     public async Task<IActionResult> Crear(TipoPersonaRequest request, CancellationToken cancellationToken)
     {
-        var descripcion = request.Descripcion.Trim();
+        var descripcion = request.Descripcion?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(descripcion)) return BadRequest(new { mensaje = "La descripción es obligatoria." });
+        if (ValidacionTexto.Exceso(descripcion, 100, "descripción") is string larga) return BadRequest(new { mensaje = larga });
         if (await tipos.ExisteDescripcionAsync(descripcion, cancellationToken: cancellationToken)) return Conflict(new { mensaje = "Ya existe ese tipo de persona." });
         var tipo = new TipoPersona { Descripcion = descripcion };
         await tipos.AgregarAsync(tipo, cancellationToken);
@@ -32,8 +34,9 @@ public class TiposPersonasController(ITipoPersonaRepository tipos) : ControllerB
     {
         var tipo = await tipos.ObtenerPorIdAsync(id, cancellationToken);
         if (tipo is null) return NotFound(new { mensaje = "Tipo de persona no encontrado." });
-        var descripcion = request.Descripcion.Trim();
+        var descripcion = request.Descripcion?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(descripcion)) return BadRequest(new { mensaje = "La descripción es obligatoria." });
+        if (ValidacionTexto.Exceso(descripcion, 100, "descripción") is string larga) return BadRequest(new { mensaje = larga });
         if (await tipos.ExisteDescripcionAsync(descripcion, id, cancellationToken)) return Conflict(new { mensaje = "Ya existe ese tipo de persona." });
         tipo.Descripcion = descripcion;
         await tipos.GuardarCambiosAsync(cancellationToken);

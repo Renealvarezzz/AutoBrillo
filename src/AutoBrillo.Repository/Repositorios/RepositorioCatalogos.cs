@@ -10,6 +10,7 @@ public interface IRepositorioCatalogos
     Task<List<TipoVehiculo>> ObtenerTiposVehiculosAsync(CancellationToken ct = default);
     Task<TipoVehiculo> GuardarTipoVehiculoAsync(int id, string descripcion, bool activo, CancellationToken ct = default);
     Task<List<PrecioServicio>> ObtenerPreciosAsync(CancellationToken ct = default);
+    Task<List<PrecioServicio>> ObtenerHistorialPreciosAsync(CancellationToken ct = default);
     Task<PrecioServicio> GuardarPrecioAsync(int idProducto, int idTipoVehiculo, decimal precio, int idUsuario, CancellationToken ct = default);
     Task EliminarPrecioAsync(int id, CancellationToken ct = default);
 }
@@ -38,6 +39,10 @@ public class RepositorioCatalogos(AutoBrilloDbContext contexto, ServicioOperativ
         contexto.PreciosServicios.AsNoTracking().Include(x => x.Producto).Include(x => x.TipoVehiculo)
             .Where(x => x.Vigente)
             .OrderBy(x => x.Producto!.Descripcion).ThenBy(x => x.Id_Tipos_Vehiculos).ToListAsync(ct);
+
+    public Task<List<PrecioServicio>> ObtenerHistorialPreciosAsync(CancellationToken ct = default) =>
+        contexto.PreciosServicios.AsNoTracking().Include(x => x.Producto).Include(x => x.TipoVehiculo)
+            .OrderByDescending(x => x.FechaActualizacion).ThenByDescending(x => x.Id_Precios_Servicios).ToListAsync(ct);
 
     public async Task<PrecioServicio> GuardarPrecioAsync(int idProducto, int idTipoVehiculo, decimal precio, int idUsuario, CancellationToken ct = default)
     {
@@ -89,6 +94,7 @@ public class RepositorioCatalogos(AutoBrilloDbContext contexto, ServicioOperativ
     {
         var texto = descripcion?.Trim() ?? string.Empty;
         if (texto.Length == 0) throw new ReglaNegocioException("La descripción es obligatoria.");
-        return texto.Length > 100 ? texto[..100] : texto;
+        if (texto.Length > 100) throw new ReglaNegocioException("La descripción admite hasta 100 caracteres.");
+        return texto;
     }
 }

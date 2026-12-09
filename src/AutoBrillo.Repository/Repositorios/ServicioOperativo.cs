@@ -56,6 +56,16 @@ public class ServicioOperativo(AutoBrilloDbContext contexto)
     public static bool ManejaStock(Producto producto) =>
         producto.Tipos.Count == 0 || producto.Tipos.Any(t => !Es(t.Descripcion, Servicio) && !Es(t.Descripcion, Adicional));
 
+    /// <summary>
+    /// Se puede vender un producto de venta, un servicio o un adicional.
+    /// Un producto que es solo insumo de uso interno, no.
+    /// </summary>
+    public static bool EsVendible(Producto producto)
+    {
+        if (TieneTipo(producto, Servicio) || TieneTipo(producto, Adicional)) return true;
+        return producto.Tipos.Count == 0 || producto.Tipos.Any(t => !Es(t.Descripcion, Insumo));
+    }
+
     public static bool TieneTipo(Producto producto, string tipo) => producto.Tipos.Any(t => Es(t.Descripcion, tipo));
 
     public async Task<Producto> ObtenerProductoAsync(int idProducto, CancellationToken ct)
@@ -69,7 +79,7 @@ public class ServicioOperativo(AutoBrilloDbContext contexto)
     {
         var producto = await ObtenerProductoAsync(idProducto, ct);
         if (!forzar && !ManejaStock(producto)) return null;
-        producto.StockActual = ReglasNegocio.AplicarMovimiento(producto.StockActual, tipo, cantidad);
+        producto.StockActual = ReglasNegocio.AplicarMovimiento(producto.StockActual, tipo, cantidad, producto.Descripcion);
         var movimiento = new MovimientoStock
         {
             Id_Productos = idProducto,

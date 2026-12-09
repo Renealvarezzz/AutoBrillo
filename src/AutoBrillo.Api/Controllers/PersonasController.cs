@@ -73,6 +73,10 @@ public class PersonasController(IPersonaRepository personas, ITipoPersonaReposit
         var nombre = request.Nombre?.Trim() ?? string.Empty;
         var documento = request.Documento?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(nombre) || string.IsNullOrWhiteSpace(documento)) return (BadRequest(new { mensaje = "Nombre y documento son obligatorios." }), null);
+        if (ValidacionTexto.Exceso(nombre, 150, "nombre") is string nombreLargo) return (BadRequest(new { mensaje = nombreLargo }), null);
+        if (ValidacionTexto.Exceso(documento, 50, "documento") is string documentoLargo) return (BadRequest(new { mensaje = documentoLargo }), null);
+        var telefono = LimpiarTelefono(request.Telefono);
+        if (ValidacionTexto.Exceso(telefono, 30, "teléfono") is string telefonoLargo) return (BadRequest(new { mensaje = telefonoLargo }), null);
         if (await personas.ExisteDocumentoAsync(documento, excluirId, cancellationToken)) return (Conflict(new { mensaje = "Ya existe una persona con ese documento." }), null);
         var ids = request.Id_Tipos_Personas.Distinct().ToList();
         if (ids.Count == 0) return (BadRequest(new { mensaje = "Seleccioná al menos un tipo de persona." }), null);

@@ -25,7 +25,12 @@ public class Sprint3ReglasTests
         var importe = ReglasNegocio.CalcularComision(baseComision, 30m, 2);
 
         Assert.Equal(8250m, importe);
+        Assert.Equal(importe, decimal.Truncate(importe));
         Assert.NotEqual(ReglasNegocio.CalcularComision(45000m + 10000m + 8000m, 30m, 2), importe);
+        var partes = ReglasNegocio.RepartirComision(64167m, 30m, 3);
+        Assert.Equal([6417m, 6417m, 6416m], partes);
+        Assert.Equal(19250m, partes.Sum());
+        Assert.All(partes, parte => Assert.Equal(parte, decimal.Truncate(parte)));
     }
 
     [Theory]
@@ -105,7 +110,6 @@ public class Sprint3ReglasTests
         Assert.Null(typeof(VentaLineaRequest).GetProperty("PrecioUnitario"));
 
     [Theory]
-    [InlineData(nameof(OperacionesController.RegistrarLavado))]
     [InlineData(nameof(OperacionesController.EditarLavado))]
     [InlineData(nameof(OperacionesController.FinalizarLavado))]
     [InlineData(nameof(OperacionesController.Cobrar))]
@@ -115,6 +119,18 @@ public class Sprint3ReglasTests
         Assert.Equal(RolesAutoBrillo.Operacion, roles);
         Assert.Contains(RolesAutoBrillo.Supervisor, roles);
         Assert.Contains(RolesAutoBrillo.Caja, roles);
+    }
+
+    [Fact]
+    public void Solo_caja_y_administrador_registran_lavados()
+    {
+        var roles = typeof(OperacionesController).GetMethod(nameof(OperacionesController.RegistrarLavado))!.GetCustomAttribute<AuthorizeAttribute>()!.Roles;
+        Assert.Equal(RolesAutoBrillo.AdministracionCaja, roles);
+        Assert.Contains(RolesAutoBrillo.Caja, roles);
+        Assert.DoesNotContain(RolesAutoBrillo.Supervisor, roles!.Split(','));
+        Assert.DoesNotContain(RolesAutoBrillo.Funcionario, roles.Split(','));
+        var lavados = File.ReadAllText(Path.Combine(Raiz(), "src", "AutoBrillo.Web", "Pages", "Lavados.razor"));
+        Assert.Contains("puedeRegistrar", lavados);
     }
 
     [Fact]

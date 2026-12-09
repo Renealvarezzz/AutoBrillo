@@ -8,6 +8,7 @@ public partial class Servicios
     private List<TipoProductoDto> tiposProducto = [];
     private List<TipoVehiculoDto> tipos = [];
     private List<PrecioServicioDto> precios = [];
+    private List<PrecioServicioDto> historial = [];
     private List<ServicioInsumoDto> configuracion = [];
     private TipoVehiculoDto tipoEdicion = new();
     private int idProductoPrecio;
@@ -35,6 +36,7 @@ public partial class Servicios
         tiposProducto = await Gestion.ObtenerTiposProductosAsync() ?? [];
         tipos = await Operaciones.ObtenerAsync<List<TipoVehiculoDto>>("api/tipos-vehiculos") ?? [];
         precios = await Operaciones.ObtenerAsync<List<PrecioServicioDto>>("api/precios-servicios") ?? [];
+        historial = await Operaciones.ObtenerAsync<List<PrecioServicioDto>>("api/precios-servicios/historial") ?? [];
         configuracion = await Operaciones.ObtenerAsync<List<ServicioInsumoDto>>("api/servicios/insumos") ?? [];
     }
 

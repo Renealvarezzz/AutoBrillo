@@ -16,7 +16,7 @@ public interface IRepositorioCompras
 public class RepositorioCompras(AutoBrilloDbContext contexto, ServicioOperativo operativo) : IRepositorioCompras
 {
     public Task<List<Compra>> ObtenerTodasAsync(CancellationToken ct = default) =>
-        contexto.Compras.AsNoTracking().Include(x => x.Proveedor).Include(x => x.Detalles).ThenInclude(d => d.Producto)
+        contexto.Compras.AsNoTracking().Include(x => x.Proveedor).Include(x => x.UsuarioAnulacion).Include(x => x.Detalles).ThenInclude(d => d.Producto)
             .OrderByDescending(x => x.Fecha).ToListAsync(ct);
 
     public async Task<Compra> RegistrarAsync(Compra compra, int idUsuario, CancellationToken ct = default)
@@ -41,6 +41,7 @@ public class RepositorioCompras(AutoBrilloDbContext contexto, ServicioOperativo 
         compra.Estado = "Registrada";
         compra.Id_Usuarios = idUsuario;
         compra.Comprobante = string.IsNullOrWhiteSpace(compra.Comprobante) ? null : compra.Comprobante.Trim();
+        if (compra.Comprobante is { Length: > 50 }) throw new ReglaNegocioException("El comprobante admite hasta 50 caracteres.");
         contexto.Compras.Add(compra);
         await contexto.SaveChangesAsync(ct);
 
