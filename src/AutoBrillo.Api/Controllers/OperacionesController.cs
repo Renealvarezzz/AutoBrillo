@@ -11,16 +11,22 @@ namespace AutoBrillo.Api.Controllers;
 public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
 {
     [HttpGet("lavados")]
-    public async Task<IActionResult> Lavados(CancellationToken ct) => Ok((await repo.ObtenerLavadosAsync(ct)).Select(x => new {
+    public async Task<IActionResult> Lavados(CancellationToken ct)
+    {
+        var lavados = await repo.ObtenerLavadosAsync(ct);
+        var conVenta = (await repo.ObtenerVentasAsync(ct)).Where(v => v.Estado != "Anulada" && v.Id_Lavados is int).Select(v => v.Id_Lavados!.Value).ToHashSet();
+        return Ok(lavados.Select(x => new {
         x.Id_Lavados, x.Id_Vehiculos, Vehiculo = x.Vehiculo!.Patente, Cliente = x.Vehiculo.Cliente!.Nombre,
-        x.Sector, x.Fecha, x.FechaFinalizacion, x.Estado, x.MotivoAnulacion, x.Id_Reservas,
+        x.Sector, x.Fecha, x.FechaFinalizacion, x.Estado, x.MotivoAnulacion, UsuarioAnulacion = x.UsuarioAnulacion?.Nombre, x.Id_Reservas,
         Servicios = x.Servicios.Select(s => new { s.Id_Productos, Producto = s.Producto!.Descripcion, s.PrecioAplicado, s.EsAdicional }),
         Participantes = x.Participantes.Select(p => new { p.Id_Personas, Nombre = p.Persona!.Nombre }),
-        HistorialEstados = x.HistorialEstados.OrderBy(h => h.Fecha).Select(h => new { h.Estado, h.Fecha, h.Id_Usuarios })
+        HistorialEstados = x.HistorialEstados.OrderBy(h => h.Fecha).Select(h => new { h.Estado, h.Fecha, h.Id_Usuarios }),
+        TieneVentaActiva = conVenta.Contains(x.Id_Lavados)
     }));
+    }
 
     [HttpPost("lavados")]
-    [Authorize(Roles = RolesAutoBrillo.Operacion)]
+    [Authorize(Roles = RolesAutoBrillo.AdministracionCaja)]
     public async Task<IActionResult> RegistrarLavado(LavadoRequest r, CancellationToken ct)
     {
         var x = new Lavado { Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Fecha = r.Fecha, Id_Reservas = r.Id_Reservas is > 0 ? r.Id_Reservas : null,
@@ -41,12 +47,16 @@ public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
 
     [HttpPost("lavados/{id:int}/finalizar")]
     [Authorize(Roles = RolesAutoBrillo.Operacion)]
-    public async Task<IActionResult> FinalizarLavado(int id, CancellationToken ct) { await repo.FinalizarLavadoAsync(id, User.IdUsuario(), ct); return NoContent(); }
+    public async Task<IActionResult> FinalizarLavado(int id, CancellationToken ct)
+    {
+        var advertencias = await repo.FinalizarLavadoAsync(id, User.IdUsuario(), ct);
+        return Ok(new { advertencias });
+    }
     [HttpPost("lavados/{id:int}/cancelar"), Authorize(Roles = RolesAutoBrillo.Administrador)]
     public async Task<IActionResult> CancelarLavado(int id, AnulacionRequest r, CancellationToken ct) { await repo.AnularLavadoAsync(id, r.Motivo ?? "", User.IdUsuario(), ct); return NoContent(); }
 
     [HttpGet("ventas")]
-    public async Task<IActionResult> Ventas(CancellationToken ct) => Ok((await repo.ObtenerVentasAsync(ct)).Select(x => new { x.Id_Ventas, x.Id_Lavados, x.Fecha, x.Condicion, Usuario = x.Usuario!.Nombre, x.Total, x.Estado, x.MotivoAnulacion,
+    public async Task<IActionResult> Ventas(CancellationToken ct) => Ok((await repo.ObtenerVentasAsync(ct)).Select(x => new { x.Id_Ventas, x.Id_Lavados, x.Fecha, x.Condicion, Usuario = x.Usuario!.Nombre, x.Total, x.Estado, x.MotivoAnulacion, UsuarioAnulacion = x.UsuarioAnulacion?.Nombre,
         Cobrado = x.Cobros.Sum(c => c.Importe), x.Cobros, Detalles = x.Detalles.Select(d => new { d.Id_Productos, Producto = d.Producto!.Descripcion, d.Cantidad, d.PrecioUnitario, d.Subtotal }) }));
     [HttpPost("ventas")]
     public async Task<IActionResult> RegistrarVenta(VentaRequest r, CancellationToken ct)

@@ -24,6 +24,7 @@
     <script type="importmap"></script>
 </head>
 <body>
+    <a class="saltar-contenido" href="#main">Saltar al contenido principal</a>
     <div id="app"><div class="cargando">Cargando AutoBrillo...</div></div>
     <div id="blazor-error-ui">Ocurrió un error. <a href=".">Recargar</a></div>
     <script src="lib/jquery/jquery.min.js"></script>
@@ -35,5 +36,17 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="js/alertas.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
+    <script>
+        (function () {
+            var traducir = function () {
+                document.querySelectorAll("a").forEach(function (enlace) {
+                    if ((enlace.textContent || "").trim() === "Skip to main content")
+                        enlace.textContent = "Saltar al contenido principal";
+                });
+            };
+            traducir();
+            new MutationObserver(traducir).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+        })();
+    </script>
 </body>
 </html>

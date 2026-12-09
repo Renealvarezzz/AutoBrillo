@@ -52,6 +52,7 @@ public abstract class PaginaOperativa : ComponentBase
     protected Task<string?> PedirMotivoAsync(string que) =>
         Alertas.PedirTextoAsync("Motivo de anulación", $"Indicá por qué se anula {que}.");
 
-    protected static string Gs(decimal valor) => valor.ToString("N0");
+    protected static string Gs(decimal valor) => FormatoGuaranies.Gs(valor);
+    protected static string Pct(decimal valor) => FormatoGuaranies.Porcentaje(valor);
     protected static string Fecha(DateTime fecha) => fecha.ToString("dd/MM/yyyy HH:mm");
 }

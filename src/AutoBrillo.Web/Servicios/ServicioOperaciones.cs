@@ -27,6 +27,19 @@ public class ServicioOperaciones(HttpClient http)
     }
 
     public Task<string?> PostAsync(string url, object datos) => EnviarAsync(HttpMethod.Post, url, datos);
+
+    public async Task<(string? Error, T? Dato)> PostLeerAsync<T>(string url, object datos)
+    {
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(datos) };
+        using var respuesta = await http.SendAsync(solicitud);
+        if (respuesta.IsSuccessStatusCode)
+        {
+            if (respuesta.StatusCode == HttpStatusCode.NoContent) return (null, default);
+            return (null, await respuesta.Content.ReadFromJsonAsync<T>());
+        }
+
+        return (await TextoErrorAsync(respuesta), default);
+    }
     public Task<string?> PutAsync(string url, object datos) => EnviarAsync(HttpMethod.Put, url, datos);
     public Task<string?> PatchAsync(string url, object datos) => EnviarAsync(HttpMethod.Patch, url, datos);
     public Task<string?> DeleteAsync(string url) => EnviarAsync(HttpMethod.Delete, url, null);
@@ -34,12 +47,18 @@ public class ServicioOperaciones(HttpClient http)
     public async Task<string?> EnviarAsync(HttpMethod metodo, string url, object? datos)
     {
         using var solicitud = new HttpRequestMessage(metodo, url) { Content = datos is null ? null : JsonContent.Create(datos) };
-        return await LeerErrorAsync(await http.SendAsync(solicitud));
+        using var respuesta = await http.SendAsync(solicitud);
+        return await LeerErrorAsync(respuesta);
     }
 
     private static async Task<string?> LeerErrorAsync(HttpResponseMessage respuesta)
     {
         if (respuesta.IsSuccessStatusCode) return null;
+        return await TextoErrorAsync(respuesta);
+    }
+
+    private static async Task<string> TextoErrorAsync(HttpResponseMessage respuesta)
+    {
         if (respuesta.StatusCode == HttpStatusCode.Forbidden) return MensajeSinPermiso;
         try
         {

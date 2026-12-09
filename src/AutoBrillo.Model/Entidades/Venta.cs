@@ -13,6 +13,7 @@ public class Venta : IOperacionAnulable
     public Usuario? Usuario { get; set; }
     public DateTime? FechaAnulacion { get; set; }
     public int? Id_Usuarios_Anulacion { get; set; }
+    public Usuario? UsuarioAnulacion { get; set; }
     public string? MotivoAnulacion { get; set; }
     public List<VentaDetalle> Detalles { get; set; } = [];
     public List<Cobro> Cobros { get; set; } = [];

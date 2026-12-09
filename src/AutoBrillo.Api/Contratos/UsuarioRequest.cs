@@ -5,7 +5,7 @@ namespace AutoBrillo.Api.Contratos;
 /// <summary>Datos para crear o editar un usuario desde el ABM.</summary>
 public class UsuarioRequest
 {
-    [Required, StringLength(100)]
+    [Required(ErrorMessage = "El nombre es obligatorio."), StringLength(100, ErrorMessage = "El nombre admite hasta 100 caracteres.")]
     public string Nombre { get; set; } = string.Empty;
 
     /// <summary>Contraseña nueva. Es obligatoria al crear y opcional al editar.</summary>

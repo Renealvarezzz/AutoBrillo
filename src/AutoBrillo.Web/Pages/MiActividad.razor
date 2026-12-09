@@ -73,7 +73,7 @@ else
                     {
                         <tr>
                             <td>#@comision.Id_Ventas</td>
-                            <td data-order="@comision.PorcentajeAplicado.ToString(System.Globalization.CultureInfo.InvariantCulture)">@comision.PorcentajeAplicado.ToString("0.##") %</td>
+                            <td data-order="@comision.PorcentajeAplicado.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Pct(comision.PorcentajeAplicado)</td>
                             <td data-order="@comision.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(comision.Importe)</td>
                             <td>@(comision.Anulada ? "Anulada" : "Vigente")</td>
                         </tr>

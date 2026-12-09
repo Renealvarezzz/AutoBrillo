@@ -86,20 +86,49 @@ else
         }
         <h2>Cajas cerradas</h2>
         <TablaDatos Id="tabla-cajas-cerradas" Datos="cerradas">
-            <thead><tr><th>Apertura</th><th>Cierre</th><th>Monto inicial</th><th>Saldo</th><th>Abrió</th><th>Cerró</th></tr></thead>
+            <thead><tr><th>Apertura</th><th>Cierre</th><th>Monto inicial</th><th>Saldo</th><th>Abrió</th><th>Cerró</th><th>Detalle</th></tr></thead>
             <tbody>
                 @foreach (var caja in cerradas)
                 {
+                    var actual = caja;
                     <tr>
-                        <td data-order="@caja.FechaApertura.ToString("yyyyMMddHHmmss")">@Fecha(caja.FechaApertura)</td>
-                        <td data-order="@(caja.FechaCierre?.ToString("yyyyMMddHHmmss"))">@(caja.FechaCierre is DateTime cierre ? Fecha(cierre) : "")</td>
-                        <td data-order="@caja.MontoInicial.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(caja.MontoInicial)</td>
-                        <td data-order="@((caja.SaldoCierre ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))">@Gs(caja.SaldoCierre ?? 0)</td>
-                        <td>@caja.UsuarioApertura</td>
-                        <td>@caja.UsuarioCierre</td>
+                        <td data-order="@actual.FechaApertura.ToString("yyyyMMddHHmmss")">@Fecha(actual.FechaApertura)</td>
+                        <td data-order="@(actual.FechaCierre?.ToString("yyyyMMddHHmmss"))">@(actual.FechaCierre is DateTime cierre ? Fecha(cierre) : "")</td>
+                        <td data-order="@actual.MontoInicial.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(actual.MontoInicial)</td>
+                        <td data-order="@((actual.SaldoCierre ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))">@Gs(actual.SaldoCierre ?? 0)</td>
+                        <td>@actual.UsuarioApertura</td>
+                        <td>@actual.UsuarioCierre</td>
+                        <td><button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => VerDetalle(actual)">Ver movimientos</button></td>
                     </tr>
                 }
             </tbody>
         </TablaDatos>
+        @if (detalle is not null)
+        {
+            <h2>Movimientos de la caja cerrada @(detalle.FechaCierre is DateTime cierreDetalle ? $"el {Fecha(cierreDetalle)}" : "")</h2>
+            @if (detalle.Movimientos.Count == 0)
+            {
+                <p>Esta caja no tiene movimientos.</p>
+            }
+            else
+            {
+                <TablaDatos Id="tabla-detalle-caja-cerrada" Datos="detalle.Movimientos">
+                    <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Medio</th><th>Importe</th><th>Usuario</th></tr></thead>
+                    <tbody>
+                        @foreach (var movimiento in detalle.Movimientos)
+                        {
+                            <tr>
+                                <td data-order="@movimiento.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(movimiento.Fecha)</td>
+                                <td>@movimiento.Tipo</td>
+                                <td>@movimiento.Concepto</td>
+                                <td>@movimiento.MedioPago</td>
+                                <td data-order="@movimiento.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(movimiento.Importe)</td>
+                                <td>@movimiento.Usuario</td>
+                            </tr>
+                        }
+                    </tbody>
+                </TablaDatos>
+            }
+        }
     </div>
 }

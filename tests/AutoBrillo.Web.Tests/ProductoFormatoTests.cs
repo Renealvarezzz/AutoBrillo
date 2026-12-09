@@ -9,8 +9,9 @@ public class ProductoFormatoTests
     {
         var contenido = File.ReadAllText(Path.Combine(EncontrarProyecto(), "src", "AutoBrillo.Web", "Pages", "Productos.razor"));
 
-        Assert.Contains("ToString(\"N0\")", contenido);
+        Assert.Contains("FormatoGuaranies.Gs", contenido);
         Assert.DoesNotContain("ToString(\"N2\")", contenido);
+        Assert.DoesNotContain("ToString(\"N0\")", contenido);
     }
 
     private static string EncontrarProyecto()

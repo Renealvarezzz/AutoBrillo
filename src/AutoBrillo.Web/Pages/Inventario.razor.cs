@@ -8,6 +8,7 @@ public partial class Inventario
 
     private List<ProductoDto> productos = [];
     private List<MovimientoStockDto> movimientos = [];
+    private List<FaltanteStockDto> faltantes = [];
     private int filtroProducto;
     private Nuevo nuevo = new();
 
@@ -23,7 +24,11 @@ public partial class Inventario
     {
         productos = await Gestion.ObtenerProductosAsync() ?? [];
         movimientos = await Operaciones.ObtenerAsync<List<MovimientoStockDto>>("api/movimientos-stock" + (filtroProducto > 0 ? $"?idProducto={filtroProducto}" : "")) ?? [];
+        faltantes = await Operaciones.ObtenerAsync<List<FaltanteStockDto>>("api/movimientos-stock/faltantes") ?? [];
     }
+
+    private static bool AjustaStock(ProductoDto p) =>
+        p.Activo && (p.Tipos.Count == 0 || p.Tipos.Any(t => t is not "Servicio" and not "Adicional"));
 
     private async Task Registrar()
     {

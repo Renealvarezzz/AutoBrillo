@@ -1,4 +1,5 @@
 using AutoBrillo.Api.Contratos;
+using AutoBrillo.Api.Seguridad;
 using AutoBrillo.Model.Entidades;
 using AutoBrillo.Repository.Repositorios;
 using Microsoft.AspNetCore.Authorization;
@@ -19,7 +20,9 @@ public class RolesController(IRolRepository roles) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Crear(RolRequest request, CancellationToken cancellationToken)
     {
-        var descripcion = request.Descripcion.Trim();
+        var descripcion = request.Descripcion?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(descripcion)) return BadRequest(new { mensaje = "La descripción es obligatoria." });
+        if (ValidacionTexto.Exceso(descripcion, 100, "descripción") is string larga) return BadRequest(new { mensaje = larga });
         if (await roles.ExisteDescripcionAsync(descripcion, cancellationToken: cancellationToken))
             return Conflict(new { mensaje = "Ya existe un rol con esa descripción." });
 
@@ -35,7 +38,9 @@ public class RolesController(IRolRepository roles) : ControllerBase
         var rol = await roles.ObtenerPorIdAsync(id, cancellationToken);
         if (rol is null) return NotFound(new { mensaje = "Rol no encontrado." });
 
-        var descripcion = request.Descripcion.Trim();
+        var descripcion = request.Descripcion?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(descripcion)) return BadRequest(new { mensaje = "La descripción es obligatoria." });
+        if (ValidacionTexto.Exceso(descripcion, 100, "descripción") is string larga) return BadRequest(new { mensaje = larga });
         if (await roles.ExisteDescripcionAsync(descripcion, id, cancellationToken))
             return Conflict(new { mensaje = "Ya existe un rol con esa descripción." });
 

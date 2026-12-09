@@ -71,6 +71,7 @@ public class ProductosController(IProductoRepository productos, ITipoProductoRep
     {
         var descripcion = request.Descripcion?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(descripcion)) return (BadRequest(new { mensaje = "La descripción es obligatoria." }), null);
+        if (ValidacionTexto.Exceso(descripcion, 150, "descripción") is string descripcionLarga) return (BadRequest(new { mensaje = descripcionLarga }), null);
         if (request.PrecioDeCosto < 0 || request.PrecioDeVenta < 0 || request.StockActual < 0) return (BadRequest(new { mensaje = "Precios y stock no pueden ser negativos." }), null);
         if (!ValidadorProducto.TieneValoresEnteros(request.PrecioDeCosto, request.PrecioDeVenta, request.StockActual)) return (BadRequest(new { mensaje = "Precios y stock deben ser números enteros en guaraníes." }), null);
         if (await productos.ExisteDescripcionAsync(descripcion, excluirId, cancellationToken)) return (Conflict(new { mensaje = "Ya existe un producto con esa descripción." }), null);

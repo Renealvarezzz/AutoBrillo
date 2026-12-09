@@ -24,9 +24,9 @@ public class RepositorioVehiculos(AutoBrilloDbContext contexto, ServicioOperativ
     {
         vehiculo.Patente = ReglasNegocio.NormalizarPatente(vehiculo.Patente);
         if (vehiculo.Patente.Length is 0 or > 20) throw new ReglaNegocioException("Ingresá la patente o chapa del vehículo (hasta 20 caracteres).");
-        vehiculo.Marca = Limpiar(vehiculo.Marca, 80);
-        vehiculo.Modelo = Limpiar(vehiculo.Modelo, 80);
-        vehiculo.Color = Limpiar(vehiculo.Color, 40);
+        vehiculo.Marca = Limpiar(vehiculo.Marca, 80, "marca");
+        vehiculo.Modelo = Limpiar(vehiculo.Modelo, 80, "modelo");
+        vehiculo.Color = Limpiar(vehiculo.Color, 40, "color");
 
         if (!await operativo.PersonaTieneTipoAsync(vehiculo.Id_Personas, "Cliente", ct))
             throw new ReglaNegocioException("Seleccioná un cliente activo.");
@@ -67,10 +67,11 @@ public class RepositorioVehiculos(AutoBrilloDbContext contexto, ServicioOperativ
         return vehiculo;
     }
 
-    private static string? Limpiar(string? texto, int maximo)
+    private static string? Limpiar(string? texto, int maximo, string campo)
     {
         var valor = texto?.Trim();
         if (string.IsNullOrEmpty(valor)) return null;
-        return valor.Length > maximo ? valor[..maximo] : valor;
+        if (valor.Length > maximo) throw new ReglaNegocioException($"El campo {campo} admite hasta {maximo} caracteres.");
+        return valor;
     }
 }

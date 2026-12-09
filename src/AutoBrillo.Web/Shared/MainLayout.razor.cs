@@ -54,6 +54,11 @@ public partial class MainLayout
     /// Borra token y nombre del navegador mediante ServicioAutenticacion,
     /// luego devuelve a la pantalla Login.
     /// </summary>
+    private void CerrarMenu()
+    {
+        if (JS is IJSInProcessRuntime js) js.InvokeVoid("abAdmin.cerrarMenu");
+    }
+
     private async Task Salir()
     {
         await Autenticacion.CerrarSesionAsync();

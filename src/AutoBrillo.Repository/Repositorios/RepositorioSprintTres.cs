@@ -10,7 +10,7 @@ public interface IRepositorioSprintTres
     Task<List<Lavado>> ObtenerLavadosAsync(CancellationToken ct);
     Task<Lavado> RegistrarLavadoAsync(Lavado lavado, int usuario, CancellationToken ct);
     Task<Lavado> ActualizarLavadoAsync(int id, Lavado entrada, CancellationToken ct);
-    Task FinalizarLavadoAsync(int id, int usuario, CancellationToken ct);
+    Task<IReadOnlyList<string>> FinalizarLavadoAsync(int id, int usuario, CancellationToken ct);
     Task AnularLavadoAsync(int id, string motivo, int usuario, CancellationToken ct);
     Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct);
     Task<Venta> RegistrarVentaAsync(Venta venta, int usuario, CancellationToken ct);
@@ -44,7 +44,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
 {
     public Task<List<Lavado>> ObtenerLavadosAsync(CancellationToken ct) => db.Lavados.AsNoTracking()
         .Include(x => x.Vehiculo).ThenInclude(x => x!.Cliente).Include(x => x.Servicios).ThenInclude(x => x.Producto)
-        .Include(x => x.Participantes).ThenInclude(x => x.Persona).Include(x => x.HistorialEstados).OrderByDescending(x => x.Fecha).ToListAsync(ct);
+        .Include(x => x.Participantes).ThenInclude(x => x.Persona).Include(x => x.HistorialEstados).Include(x => x.UsuarioAnulacion).OrderByDescending(x => x.Fecha).ToListAsync(ct);
 
     public async Task<Lavado> RegistrarLavadoAsync(Lavado lavado, int usuario, CancellationToken ct)
     {
@@ -82,7 +82,24 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         var lavado = await db.Lavados.Include(x => x.Servicios).Include(x => x.Participantes).FirstOrDefaultAsync(x => x.Id_Lavados == id, ct)
             ?? throw new ReglaNegocioException("Lavado no encontrado.");
         if (lavado.Estado != "Registrado") throw new ReglaNegocioException("Solo se pueden modificar lavados registrados.");
-        if (await db.Ventas.AnyAsync(v => v.Id_Lavados == id && v.Estado != "Anulada", ct)) throw new ReglaNegocioException("No se puede modificar un lavado con una venta activa.");
+        var empleadosPrevios = entrada.Participantes.Select(x => x.Id_Personas).Distinct().ToList();
+        if (await db.Ventas.AnyAsync(v => v.Id_Lavados == id && v.Estado != "Anulada", ct))
+        {
+            if (!SoloCambiaFuncionarios(lavado, entrada))
+                throw new ReglaNegocioException("No se puede modificar un lavado con una venta activa. Solo se pueden reasignar los funcionarios.");
+            if (empleadosPrevios.Count == 0 || await db.Personas.CountAsync(p => empleadosPrevios.Contains(p.Id_Personas) && p.Activo && p.Tipos.Any(t => t.Descripcion == "Funcionario"), ct) != empleadosPrevios.Count)
+                throw new ReglaNegocioException("Seleccioná uno o más funcionarios activos.");
+            var actuales = lavado.Participantes.Select(p => p.Id_Personas).OrderBy(x => x).ToArray();
+            var nuevos = empleadosPrevios.OrderBy(x => x).ToArray();
+            if (actuales.SequenceEqual(nuevos)) return lavado;
+            await using var txFuncionarios = await db.Database.BeginTransactionAsync(ct);
+            db.LavadosParticipantes.RemoveRange(lavado.Participantes);
+            lavado.Participantes = entrada.Participantes;
+            await RecalcularComisionesAsync(id, nuevos.ToList(), ct);
+            await db.SaveChangesAsync(ct);
+            await txFuncionarios.CommitAsync(ct);
+            return lavado;
+        }
         var vehiculo = await db.Vehiculos.FirstOrDefaultAsync(x => x.Id_Vehiculos == entrada.Id_Vehiculos && x.Activo && x.Cliente!.Activo, ct)
             ?? throw new ReglaNegocioException("Seleccioná un vehículo registrado y activo.");
         if (entrada.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
@@ -109,20 +126,48 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         return lavado;
     }
 
-    public async Task FinalizarLavadoAsync(int id, int usuario, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> FinalizarLavadoAsync(int id, int usuario, CancellationToken ct)
     {
         var lavado = await db.Lavados.Include(x => x.Servicios).FirstOrDefaultAsync(x => x.Id_Lavados == id, ct) ?? throw new ReglaNegocioException("Lavado no encontrado.");
         if (lavado.Estado != "Registrado") throw new ReglaNegocioException("El lavado ya no está registrado.");
+        var advertencias = new List<string>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var linea in lavado.Servicios)
         {
+            var servicio = await operativo.ObtenerProductoAsync(linea.Id_Productos, ct);
             var consumo = await db.ServiciosInsumos.AsNoTracking().Where(x => x.Id_Servicios == linea.Id_Productos).ToListAsync(ct);
             foreach (var insumo in consumo)
-                await operativo.MoverStockAsync(insumo.Id_Insumos, ReglasNegocio.Salida, "Lavado", insumo.Cantidad, id, linea.Id_Productos.ToString(), usuario, ct, forzar: true);
+            {
+                var producto = await operativo.ObtenerProductoAsync(insumo.Id_Insumos, ct);
+                var pedida = insumo.Cantidad;
+                var disponible = producto.StockActual;
+                var descontar = disponible > 0 ? Math.Min(disponible, pedida) : 0m;
+                if (descontar > 0)
+                    await operativo.MoverStockAsync(insumo.Id_Insumos, ReglasNegocio.Salida, "Lavado", descontar, id, servicio.Descripcion, usuario, ct);
+                if (pedida > descontar)
+                {
+                    var faltante = pedida - descontar;
+                    db.FaltantesStock.Add(new FaltanteStock
+                    {
+                        Id_Productos = insumo.Id_Insumos,
+                        Id_Lavados = id,
+                        Id_Servicios = linea.Id_Productos,
+                        CantidadPedida = pedida,
+                        CantidadDescontada = descontar,
+                        CantidadFaltante = faltante,
+                        Fecha = ServicioOperativo.Ahora(),
+                        Id_Usuarios = usuario,
+                        Estado = "Pendiente",
+                        Observacion = servicio.Descripcion
+                    });
+                    advertencias.Add($"Faltó stock de «{producto.Descripcion}» (servicio «{servicio.Descripcion}»): se pidieron {ReglasNegocio.TextoEntero(pedida)} y había {ReglasNegocio.TextoEntero(disponible)}. Se descontaron {ReglasNegocio.TextoEntero(descontar)} y quedó un faltante pendiente de {ReglasNegocio.TextoEntero(faltante)}.");
+                }
+            }
         }
         lavado.Estado = "Terminado"; lavado.FechaFinalizacion = ServicioOperativo.Ahora();
         lavado.HistorialEstados.Add(new LavadoHistorialEstado { Id_Lavados = id, Estado = lavado.Estado, Fecha = lavado.FechaFinalizacion.Value, Id_Usuarios = usuario });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
+        return advertencias;
     }
 
     public async Task AnularLavadoAsync(int id, string motivo, int usuario, CancellationToken ct)
@@ -136,16 +181,20 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         ServicioOperativo.MarcarAnulada(lavado, "Cancelado", texto, usuario);
         if (estabaTerminado)
-            foreach (var linea in lavado.Servicios)
-                foreach (var insumo in await db.ServiciosInsumos.AsNoTracking().Where(x => x.Id_Servicios == linea.Id_Productos).ToListAsync(ct))
-                    await operativo.MoverStockAsync(insumo.Id_Insumos, ReglasNegocio.Entrada, "Anulación lavado", insumo.Cantidad, id, texto, usuario, ct, forzar: true);
+        {
+            var salidas = await db.MovimientosStock.Where(m => m.Id_Referencia == id && m.Origen == "Lavado" && m.Tipo == ReglasNegocio.Salida).ToListAsync(ct);
+            foreach (var salida in salidas)
+                await operativo.MoverStockAsync(salida.Id_Productos, ReglasNegocio.Entrada, "Anulación lavado", salida.Cantidad, id, texto, usuario, ct, forzar: true);
+            var faltantes = await db.FaltantesStock.Where(f => f.Id_Lavados == id && f.Estado == "Pendiente").ToListAsync(ct);
+            foreach (var faltante in faltantes) faltante.Estado = "Anulado";
+        }
         lavado.HistorialEstados.Add(new LavadoHistorialEstado { Id_Lavados = id, Estado = lavado.Estado, Fecha = ServicioOperativo.Ahora(), Id_Usuarios = usuario });
         foreach (var venta in ventas) await AplicarAnulacionVentaAsync(venta, texto, usuario, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
-    public Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct) => db.Ventas.AsNoTracking().Include(x => x.Usuario).Include(x => x.Lavado).Include(x => x.Detalles).ThenInclude(x => x.Producto).Include(x => x.Cobros).OrderByDescending(x => x.Fecha).ToListAsync(ct);
+    public Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct) => db.Ventas.AsNoTracking().Include(x => x.Usuario).Include(x => x.UsuarioAnulacion).Include(x => x.Lavado).Include(x => x.Detalles).ThenInclude(x => x.Producto).Include(x => x.Cobros).OrderByDescending(x => x.Fecha).ToListAsync(ct);
 
     public async Task<Venta> RegistrarVentaAsync(Venta venta, int usuario, CancellationToken ct)
     {
@@ -170,6 +219,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
             if (d.Cantidad <= 0 || d.Cantidad != decimal.Truncate(d.Cantidad)) throw new ReglaNegocioException("La cantidad debe ser un entero mayor a cero.");
             var p = await operativo.ObtenerProductoAsync(d.Id_Productos, ct);
             if (!p.Activo) throw new ReglaNegocioException($"«{p.Descripcion}» está inactivo.");
+            if (!ServicioOperativo.EsVendible(p)) throw new ReglaNegocioException($"«{p.Descripcion}» es un insumo de uso interno y no se puede vender.");
             var aplicado = lavadoAsociado?.Servicios.FirstOrDefault(x => x.Id_Productos == d.Id_Productos);
             d.PrecioUnitario = aplicado?.PrecioAplicado ?? p.PrecioDeVenta;
             if (d.PrecioUnitario < 0 || d.PrecioUnitario != decimal.Truncate(d.PrecioUnitario)) throw new ReglaNegocioException("El precio del producto debe ser un entero no negativo.");
@@ -186,8 +236,9 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
             {
                 var lavadoParaComision = await db.Lavados.Include(x => x.Participantes).FirstAsync(x => x.Id_Lavados == idLavadoComision, ct);
                 var porcentaje = await ObtenerPorcentajeAsync(ct);
-                var importe = ReglasNegocio.CalcularComision(ReglasNegocio.SumarBaseComision(subtotalesComision), porcentaje, lavadoParaComision.Participantes.Count);
-                db.Comisiones.AddRange(lavadoParaComision.Participantes.Select(x => new Comision { Id_Ventas = venta.Id_Ventas, Id_Personas = x.Id_Personas, PorcentajeAplicado = porcentaje, Importe = importe }));
+                var participantes = lavadoParaComision.Participantes.Select(x => x.Id_Personas).Distinct().OrderBy(x => x).ToList();
+                var importes = ReglasNegocio.RepartirComision(ReglasNegocio.SumarBaseComision(subtotalesComision), porcentaje, participantes.Count);
+                db.Comisiones.AddRange(participantes.Select((idPersona, indice) => new Comision { Id_Ventas = venta.Id_Ventas, Id_Personas = idPersona, PorcentajeAplicado = porcentaje, Importe = importes[indice] }));
             }
             foreach (var d in venta.Detalles)
                 if (ServicioOperativo.ManejaStock(await operativo.ObtenerProductoAsync(d.Id_Productos, ct))) await operativo.MoverStockAsync(d.Id_Productos, ReglasNegocio.Salida, "Venta", d.Cantidad, venta.Id_Ventas, null, usuario, ct);
@@ -309,6 +360,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         var cerradas = await db.Cajas.AsNoTracking()
             .Include(x => x.UsuarioApertura)
             .Include(x => x.UsuarioCierre)
+            .Include(x => x.Movimientos).ThenInclude(x => x.Usuario)
             .Where(x => x.Estado == "Cerrada")
             .OrderByDescending(x => x.FechaCierre)
             .Take(30)
@@ -352,6 +404,8 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var caja = await db.Cajas.FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
             ?? throw new ReglaNegocioException("No hay una caja abierta.");
+        if (tipo == ReglasNegocio.EgresoCaja)
+            await AsegurarSaldoMedioAsync(caja, medio, importe, ct);
         db.CajasMovimientos.Add(new CajaMovimiento
         {
             Id_Cajas = caja.Id_Cajas,
@@ -378,6 +432,50 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return caja;
+    }
+
+    private static bool SoloCambiaFuncionarios(Lavado actual, Lavado entrada)
+    {
+        if (actual.Id_Vehiculos != entrada.Id_Vehiculos || actual.Sector != entrada.Sector || actual.Fecha != entrada.Fecha || actual.Id_Reservas != entrada.Id_Reservas)
+            return false;
+        var serviciosActuales = actual.Servicios.Select(s => (s.Id_Productos, s.EsAdicional)).OrderBy(x => x.Id_Productos).ThenBy(x => x.EsAdicional);
+        var serviciosNuevos = entrada.Servicios.Select(s => (s.Id_Productos, s.EsAdicional)).OrderBy(x => x.Id_Productos).ThenBy(x => x.EsAdicional);
+        return serviciosActuales.SequenceEqual(serviciosNuevos);
+    }
+
+    private async Task RecalcularComisionesAsync(int idLavado, List<int> empleados, CancellationToken ct)
+    {
+        var ordenados = empleados.Distinct().OrderBy(x => x).ToList();
+        var ventas = await db.Ventas
+            .Include(v => v.Detalles).ThenInclude(d => d.Producto).ThenInclude(p => p!.Tipos)
+            .Include(v => v.Comisiones)
+            .Where(v => v.Id_Lavados == idLavado && v.Estado != "Anulada")
+            .ToListAsync(ct);
+        foreach (var venta in ventas)
+        {
+            var vigentes = venta.Comisiones.Where(c => !c.Anulada).ToList();
+            var porcentaje = vigentes.Count > 0 ? vigentes[0].PorcentajeAplicado : await ObtenerPorcentajeAsync(ct);
+            var subtotales = new List<decimal>();
+            foreach (var detalle in venta.Detalles)
+            {
+                var producto = detalle.Producto ?? await operativo.ObtenerProductoAsync(detalle.Id_Productos, ct);
+                if (ServicioOperativo.TieneTipo(producto, ServicioOperativo.Servicio) || ServicioOperativo.TieneTipo(producto, ServicioOperativo.Adicional))
+                    subtotales.Add(detalle.Subtotal);
+            }
+            var importes = ReglasNegocio.RepartirComision(ReglasNegocio.SumarBaseComision(subtotales), porcentaje, ordenados.Count);
+            db.Comisiones.RemoveRange(vigentes);
+            for (var i = 0; i < ordenados.Count; i++)
+                db.Comisiones.Add(new Comision { Id_Ventas = venta.Id_Ventas, Id_Personas = ordenados[i], PorcentajeAplicado = porcentaje, Importe = importes[i] });
+        }
+    }
+
+    private async Task AsegurarSaldoMedioAsync(Caja caja, string medio, decimal importe, CancellationToken ct)
+    {
+        var movimientos = await db.CajasMovimientos.Where(m => m.Id_Cajas == caja.Id_Cajas).ToListAsync(ct);
+        var saldos = ReglasNegocio.CalcularSaldoPorMedio(caja.MontoInicial, movimientos.Select(m => (m.Tipo, m.MedioPago, m.Importe)));
+        var disponible = saldos.Single(x => x.Medio == medio).Saldo;
+        if (importe > disponible)
+            throw new ReglaNegocioException($"El egreso supera el saldo de {medio}: hay {ReglasNegocio.TextoEntero(disponible)} y se pidieron {ReglasNegocio.TextoEntero(importe)}.");
     }
 
     private async Task CompensarCobrosEnCajaAsync(Venta venta, int usuario, CancellationToken ct)
@@ -431,7 +529,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
             consulta = consulta.Where(x => x.Fecha >= dia && x.Fecha < fin);
         }
         if (!string.IsNullOrWhiteSpace(estado)) consulta = consulta.Where(x => x.Estado == estado);
-        var reservas = await consulta.OrderBy(x => x.Sector).ThenBy(x => x.Fecha).ToListAsync(ct);
+        var reservas = await consulta.OrderBy(x => x.Fecha).ThenBy(x => x.Sector).ToListAsync(ct);
         var ids = reservas.Select(x => x.Id_Reservas).ToList();
         var lavados = await db.Lavados.AsNoTracking()
             .Where(x => x.Id_Reservas != null && ids.Contains(x.Id_Reservas.Value) && x.Estado != "Cancelado")
@@ -467,11 +565,11 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
     public async Task<Reserva> ActualizarReservaAsync(int id, Reserva entrada, CancellationToken ct)
     {
         entrada.Fecha = ServicioOperativo.NormalizarFecha(entrada.Fecha);
-        await ValidarDatosReservaAsync(entrada, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await ExpirarReservasAsync(ct);
         var reserva = await db.Reservas.FirstOrDefaultAsync(x => x.Id_Reservas == id, ct) ?? throw new ReglaNegocioException("Reserva no encontrada.");
         if (reserva.Estado != ReglasReservas.Pendiente) throw new ReglaNegocioException("Solo se puede modificar una reserva pendiente.");
+        await ValidarDatosReservaAsync(entrada, ct);
         await AsegurarHuecoReservaAsync(entrada.Sector, entrada.Fecha, id, ct);
         reserva.Id_Personas = entrada.Id_Personas;
         reserva.Id_Vehiculos = entrada.Id_Vehiculos;
@@ -517,6 +615,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
 
     private async Task ValidarDatosReservaAsync(Reserva reserva, CancellationToken ct)
     {
+        if (reserva.Fecha < ServicioOperativo.Ahora()) throw new ReglaNegocioException("No se puede reservar una fecha u hora que ya pasó.");
         if (reserva.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
         var clienteOk = await db.Personas.AnyAsync(p => p.Id_Personas == reserva.Id_Personas && p.Activo && p.Tipos.Any(t => t.Descripcion == "Cliente"), ct);
         if (!clienteOk) throw new ReglaNegocioException("Seleccioná un cliente activo.");
@@ -548,6 +647,12 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
             .ToListAsync(ct);
         if (lavados.Any(fecha => ReglasReservas.SeSolapan(inicio, fecha)))
             throw new ReglaNegocioException("Ese sector ya está ocupado en ese horario.");
+        var delVehiculo = await db.Lavados.AsNoTracking()
+            .Where(x => x.Estado == "Registrado" && x.Id_Vehiculos == idVehiculo && (idLavadoExcluido == null || x.Id_Lavados != idLavadoExcluido))
+            .Select(x => x.Fecha)
+            .ToListAsync(ct);
+        if (delVehiculo.Any(fecha => ReglasReservas.SeSolapan(inicio, fecha)))
+            throw new ReglaNegocioException("Ese vehículo ya tiene un lavado activo en ese horario.");
 
         if (idReservaVinculada is int idVinculo)
         {

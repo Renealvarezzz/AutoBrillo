@@ -45,6 +45,7 @@ button.nav-link {
     color: var(--azul-profundo, #023e8a);
     font-weight: 700;
     white-space: nowrap;
+    margin-inline-end: 0.85rem;
 }
 
 .app-sidebar .nav-header {
@@ -101,21 +102,49 @@ body.autobrillo-sesion .lista-checks .form-check {
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    min-height: 1.5rem;
+    min-height: 30px;
     margin: 0;
     padding: 0.15rem 0;
 }
 
-body.autobrillo-sesion .lista-checks .form-check-input {
+body.autobrillo-sesion .lista-checks .form-check-input,
+body.autobrillo-sesion .lista-chequeo input[type="checkbox"],
+body.autobrillo-sesion .opcion-tipo-producto input[type="checkbox"] {
     float: none;
     position: static;
     flex: 0 0 auto;
-    width: 1.15em;
-    height: 1.15em;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
     margin: 0;
     padding: 0;
     border-radius: 0.25em;
     cursor: pointer;
+}
+
+@media (max-width: 1200px) {
+    body.autobrillo-sesion .tabla-contenedor,
+    body.autobrillo-sesion .dt-container,
+    body.autobrillo-sesion .dt-layout-table {
+        overflow-x: visible;
+        max-width: 100%;
+    }
+
+    body.autobrillo-sesion table.tabla-listado,
+    body.autobrillo-sesion table.dataTable {
+        width: 100% !important;
+        font-size: 0.78rem;
+    }
+
+    body.autobrillo-sesion table.tabla-listado th,
+    body.autobrillo-sesion table.tabla-listado td,
+    body.autobrillo-sesion table.dataTable th,
+    body.autobrillo-sesion table.dataTable td {
+        white-space: normal;
+        padding: 0.3rem 0.35rem;
+        word-break: break-word;
+    }
 }
 
 body.autobrillo-sesion .lista-checks .form-check-label {

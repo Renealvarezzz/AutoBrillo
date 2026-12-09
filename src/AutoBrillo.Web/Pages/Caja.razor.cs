@@ -13,6 +13,7 @@ public partial class Caja
     private string tipo = "Ingreso";
     private string medio = "Efectivo";
     private string concepto = "";
+    private CajaCerradaDto? detalle;
 
     protected override string[] RolesPermitidos => [RolesPantalla.Administrador, RolesPantalla.Caja];
 
@@ -21,7 +22,11 @@ public partial class Caja
         estado = await Operaciones.ObtenerAsync<EstadoCajaDto>("api/caja");
         abierta = estado?.Abierta;
         cerradas = estado?.Cerradas ?? [];
+        if (detalle is not null)
+            detalle = cerradas.FirstOrDefault(x => x.Id_Cajas == detalle.Id_Cajas);
     }
+
+    private void VerDetalle(CajaCerradaDto caja) => detalle = caja;
 
     private async Task Abrir()
     {

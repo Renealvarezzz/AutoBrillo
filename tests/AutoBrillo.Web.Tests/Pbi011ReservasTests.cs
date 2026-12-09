@@ -52,12 +52,14 @@ public class Pbi011ReservasTests
         Assert.Contains("lavado", bloqueada.Message);
 
         var ausente = ServicioOperativo.Ahora().AddMinutes(-45);
-        var primera = await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(ausente, 4), ambito.UsuarioId, CancellationToken.None);
+        var primera = await ambito.InsertarPendienteAsync(ausente, 4);
         var agenda = await ambito.Sprint.ObtenerReservasAsync(ausente.Date, null, CancellationToken.None);
         Assert.Equal(ReglasReservas.NoSePresento, agenda.Reservas.Single(x => x.Reserva.Id_Reservas == primera.Id_Reservas).Reserva.Estado);
         Assert.Equal(primera.Id_Reservas, (await ambito.Db.Reservas.AsNoTracking().SingleAsync(x => x.Id_Reservas == primera.Id_Reservas)).Id_Reservas);
-        var reemplazo = await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(ausente, 4), ambito.UsuarioId, CancellationToken.None);
-        Assert.True(reemplazo.Id_Reservas > primera.Id_Reservas);
+        var libre = await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(inicio.AddHours(3), 4), ambito.UsuarioId, CancellationToken.None);
+        Assert.True(libre.Id_Reservas > primera.Id_Reservas);
+        var pasada = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(ausente, 5), ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("ya pasó", pasada.Message);
     }
 
     [Fact]
@@ -65,7 +67,7 @@ public class Pbi011ReservasTests
     {
         await using var ambito = await Ambito.CrearAsync();
         var inicio = ServicioOperativo.Ahora().AddMinutes(-10);
-        var reserva = await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(inicio, 6), ambito.UsuarioId, CancellationToken.None);
+        var reserva = await ambito.InsertarPendienteAsync(inicio, 6);
         var rechazado = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(inicio, 6), ambito.UsuarioId, CancellationToken.None));
         Assert.Contains("reservado", rechazado.Message);
 
@@ -82,7 +84,7 @@ public class Pbi011ReservasTests
         var antesDeHora = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.MarcarReservaAtendidaAsync(temprano.Id_Reservas, CancellationToken.None));
         Assert.Contains("horario", antesDeHora.Message);
 
-        var tarde = await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(ServicioOperativo.Ahora().AddMinutes(-40), 8), ambito.UsuarioId, CancellationToken.None);
+        var tarde = await ambito.InsertarPendienteAsync(ServicioOperativo.Ahora().AddMinutes(-40), 8);
         var vencida = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.MarcarReservaAtendidaAsync(tarde.Id_Reservas, CancellationToken.None));
         Assert.Contains("30 minutos", vencida.Message);
         Assert.Equal(ReglasReservas.NoSePresento, (await ambito.Db.Reservas.AsNoTracking().SingleAsync(x => x.Id_Reservas == tarde.Id_Reservas)).Estado);
@@ -108,10 +110,25 @@ public class Pbi011ReservasTests
         var error = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarReservaAsync(ajena, ambito.UsuarioId, CancellationToken.None));
         Assert.Contains("vehículo", error.Message);
 
-        var enCurso = await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(ServicioOperativo.Ahora().AddMinutes(-5), 9), ambito.UsuarioId, CancellationToken.None);
+        var enCurso = await ambito.InsertarPendienteAsync(ServicioOperativo.Ahora().AddMinutes(-5), 9);
         await ambito.Sprint.MarcarReservaAtendidaAsync(enCurso.Id_Reservas, CancellationToken.None);
         var bloqueo = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.ActualizarReservaAsync(enCurso.Id_Reservas, ambito.NuevaReserva(ServicioOperativo.Ahora().AddMinutes(-5), 5), CancellationToken.None));
         Assert.Contains("pendiente", bloqueo.Message);
+    }
+
+    [Fact]
+    public async Task La_agenda_se_ordena_por_hora_y_no_acepta_una_reserva_pasada()
+    {
+        await using var ambito = await Ambito.CrearAsync();
+        var dia = ServicioOperativo.Ahora().Date.AddDays(4);
+        await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(dia.AddHours(11), 1), ambito.UsuarioId, CancellationToken.None);
+        await ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(dia.AddHours(10), 3), ambito.UsuarioId, CancellationToken.None);
+        var agenda = await ambito.Sprint.ObtenerReservasAsync(dia, null, CancellationToken.None);
+        Assert.Equal(10, agenda.Reservas[0].Reserva.Fecha.Hour);
+        Assert.Equal(11, agenda.Reservas[1].Reserva.Fecha.Hour);
+
+        var pasada = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarReservaAsync(ambito.NuevaReserva(ServicioOperativo.Ahora().AddHours(-2), 5), ambito.UsuarioId, CancellationToken.None));
+        Assert.Contains("ya pasó", pasada.Message);
     }
 
     [Fact]
@@ -187,6 +204,16 @@ public class Pbi011ReservasTests
             Servicios = [new LavadoServicio { Id_Productos = ServicioId }, new LavadoServicio { Id_Productos = AdicionalId, EsAdicional = true }],
             Participantes = [new LavadoParticipante { Id_Personas = FuncionarioId }]
         };
+
+        public async Task<Reserva> InsertarPendienteAsync(DateTime fecha, int sector)
+        {
+            var reserva = NuevaReserva(fecha, sector);
+            reserva.Estado = ReglasReservas.Pendiente;
+            reserva.Id_Usuarios = UsuarioId;
+            Db.Reservas.Add(reserva);
+            await Db.SaveChangesAsync();
+            return reserva;
+        }
 
         public Reserva NuevaReserva(DateTime fecha, int sector) => new()
         {
