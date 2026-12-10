@@ -1,0 +1,74 @@
+@page "/reporte-stock"
+@inherits PaginaOperativa
+<PageTitle>Reporte de stock | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">REPORTES</p>
+        <h1>Reporte de stock</h1>
+        <p>Existencia actual, movimientos del período y faltantes que siguen pendientes. No se exporta a archivo.</p>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="stock-desde">Desde</label>
+                <input id="stock-desde" type="date" @bind="desde" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="campo-abm">
+                <label for="stock-hasta">Hasta</label>
+                <input id="stock-hasta" type="date" @bind="hasta" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="campo-abm">
+                <label for="stock-producto">Producto</label>
+                <select id="stock-producto" @bind="idProducto">
+                    <option value="0">Todos</option>
+                    @foreach (var producto in productos)
+                    {
+                        <option value="@producto.Id_Productos">@producto.Descripcion</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Consultar">Consultar</button>
+        </div>
+        <h2>Existencias y movimientos</h2>
+        <TablaDatos Id="tabla-reporte-stock" Datos="lineas">
+            <thead><tr><th>Producto</th><th>Existencia</th><th>Entradas</th><th>Salidas</th><th>Consumos</th><th>Ajustes</th></tr></thead>
+            <tbody>
+                @foreach (var linea in lineas)
+                {
+                    <tr>
+                        <td>@linea.Producto</td>
+                        <td data-order="@linea.Existencia.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(linea.Existencia)</td>
+                        <td data-order="@linea.Entradas.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(linea.Entradas)</td>
+                        <td data-order="@linea.Salidas.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(linea.Salidas)</td>
+                        <td data-order="@linea.Consumos.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(linea.Consumos)</td>
+                        <td data-order="@linea.Ajustes.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(linea.Ajustes)</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+        <h2>Faltantes pendientes</h2>
+        <TablaDatos Id="tabla-reporte-faltantes" Datos="faltantes">
+            <thead><tr><th>Producto</th><th>Lavado</th><th>Cantidad</th><th>Fecha</th></tr></thead>
+            <tbody>
+                @foreach (var faltante in faltantes)
+                {
+                    <tr>
+                        <td>@faltante.Producto</td>
+                        <td>#@faltante.Id_Lavados</td>
+                        <td data-order="@faltante.CantidadFaltante.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(faltante.CantidadFaltante)</td>
+                        <td data-order="@faltante.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(faltante.Fecha)</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

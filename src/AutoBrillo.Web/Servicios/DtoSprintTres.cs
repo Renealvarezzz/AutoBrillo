@@ -46,6 +46,49 @@ public class MovimientoCajaDto
     public string? MotivoAnulacion { get; set; }
     public string? UsuarioAnulacion { get; set; }
 }
+public class ReporteStockDto
+{
+    public List<LineaStockDto> Productos { get; set; } = [];
+    public List<FaltanteReporteDto> Faltantes { get; set; } = [];
+}
+public class LineaStockDto
+{
+    public int Id_Productos { get; set; }
+    public string Producto { get; set; } = "";
+    public decimal Existencia { get; set; }
+    public decimal Entradas { get; set; }
+    public decimal Salidas { get; set; }
+    public decimal Consumos { get; set; }
+    public decimal Ajustes { get; set; }
+}
+public class FaltanteReporteDto
+{
+    public string Producto { get; set; } = "";
+    public int Id_Lavados { get; set; }
+    public decimal CantidadFaltante { get; set; }
+    public DateTime Fecha { get; set; }
+}
+public class ReporteCajaDto
+{
+    public List<CajaReporteDto> Cajas { get; set; } = [];
+    public List<MedioReporteDto> Totales { get; set; } = [];
+}
+public class CajaReporteDto
+{
+    public int Id_Cajas { get; set; }
+    public DateTime FechaApertura { get; set; }
+    public DateTime? FechaCierre { get; set; }
+    public string Estado { get; set; } = "";
+    public decimal MontoInicial { get; set; }
+    public decimal Saldo { get; set; }
+    public List<MedioReporteDto> Medios { get; set; } = [];
+}
+public class MedioReporteDto
+{
+    public string Medio { get; set; } = "";
+    public decimal Ingresos { get; set; }
+    public decimal Egresos { get; set; }
+}
 public class AnulacionDto
 {
     public string Tipo { get; set; } = "";

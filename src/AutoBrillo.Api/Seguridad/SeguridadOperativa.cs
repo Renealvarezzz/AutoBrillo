@@ -25,6 +25,7 @@ public static class RolesAutoBrillo
     public const string Operacion = "Administrador,Supervisor,Caja";
     public const string AdministracionCaja = "Administrador,Caja";
     public const string CuentasPorCobrar = "Administrador,Supervisor,Caja";
+    public const string ReportesStock = "Administrador,Supervisor,Stock";
     public const string Reservas = "Administrador,Supervisor,Caja";
     public const string LecturaCatalogo = "Administrador,Supervisor,Caja,Stock";
 }

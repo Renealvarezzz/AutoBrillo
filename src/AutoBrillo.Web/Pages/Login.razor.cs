@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AutoBrillo.Web.Servicios;
 using Microsoft.AspNetCore.Components;
 
 namespace AutoBrillo.Web.Pages;
@@ -29,10 +30,17 @@ public partial class Login
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        if (await Autenticacion.ValidarSesionAsync())
+        try
         {
-            Navegacion.NavigateTo("inicio", forceLoad: true);
-            return;
+            if (await Autenticacion.ValidarSesionAsync())
+            {
+                Navegacion.NavigateTo("inicio", forceLoad: true);
+                return;
+            }
+        }
+        catch (SinConexionException)
+        {
+            // Sin red no se puede confirmar la sesión. El formulario sigue y el ingreso avisa.
         }
 
         cargandoSesion = false;

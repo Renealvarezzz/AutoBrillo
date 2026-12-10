@@ -32,7 +32,15 @@ public interface IRepositorioSprintTres
     Task RegistrarPagoCuentaAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct);
     Task AnularMovimientoCajaAsync(int id, string motivo, int usuario, CancellationToken ct);
     Task<List<AnulacionListada>> ObtenerAnulacionesAsync(DateTime? desde, DateTime? hasta, string? tipo, CancellationToken ct);
+    Task<ReporteStock> ObtenerReporteStockAsync(DateTime? desde, DateTime? hasta, int? idProducto, CancellationToken ct);
+    Task<ReporteCaja> ObtenerReporteCajaAsync(DateTime? desde, DateTime? hasta, CancellationToken ct);
 }
+
+public sealed record LineaStock(int Id_Productos, string Producto, decimal Existencia, decimal Entradas, decimal Salidas, decimal Consumos, decimal Ajustes);
+public sealed record FaltantePendienteReporte(int Id_Faltantes_Stock, string Producto, int Id_Lavados, decimal CantidadFaltante, DateTime Fecha);
+public sealed record ReporteStock(List<LineaStock> Productos, List<FaltantePendienteReporte> Faltantes);
+public sealed record LineaCajaReporte(int Id_Cajas, DateTime FechaApertura, DateTime? FechaCierre, string Estado, decimal MontoInicial, decimal Saldo, IReadOnlyList<(string Medio, decimal Ingresos, decimal Egresos)> Medios);
+public sealed record ReporteCaja(List<LineaCajaReporte> Cajas, IReadOnlyList<(string Medio, decimal Ingresos, decimal Egresos)> Totales);
 
 /// <summary>Anulación de una compra, venta, lavado o movimiento manual de caja.</summary>
 public sealed record AnulacionListada(string Tipo, string Referencia, DateTime Fecha, string Usuario, string Motivo);
@@ -638,6 +646,64 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         }
 
         return lista.OrderByDescending(x => x.Fecha).ThenBy(x => x.Tipo).ToList();
+    }
+
+    public async Task<ReporteStock> ObtenerReporteStockAsync(DateTime? desde, DateTime? hasta, int? idProducto, CancellationToken ct)
+    {
+        var (diaDesde, fin) = Rango(desde, hasta);
+        var productos = await db.Productos.AsNoTracking().Include(p => p.Tipos)
+            .Where(p => idProducto == null || p.Id_Productos == idProducto)
+            .OrderBy(p => p.Descripcion)
+            .ToListAsync(ct);
+        productos = productos.Where(ServicioOperativo.ManejaStock).ToList();
+        var ids = productos.Select(p => p.Id_Productos).ToList();
+        var movimientos = db.MovimientosStock.AsNoTracking().Where(m => ids.Contains(m.Id_Productos));
+        if (diaDesde is not null) movimientos = movimientos.Where(m => m.Fecha >= diaDesde);
+        if (fin is not null) movimientos = movimientos.Where(m => m.Fecha < fin);
+        var porProducto = (await movimientos.ToListAsync(ct)).GroupBy(m => m.Id_Productos).ToDictionary(g => g.Key, g => g.ToList());
+        var lineas = productos.Select(p =>
+        {
+            var delProducto = porProducto.GetValueOrDefault(p.Id_Productos) ?? [];
+            var sumas = ReglasNegocio.SumarClasesStock(delProducto.Select(m => (m.Tipo, m.Origen, m.Cantidad)));
+            return new LineaStock(p.Id_Productos, p.Descripcion, p.StockActual, sumas.Entradas, sumas.Salidas, sumas.Consumos, sumas.Ajustes);
+        }).ToList();
+
+        var faltantes = db.FaltantesStock.AsNoTracking().Include(f => f.Producto)
+            .Where(f => f.Estado == "Pendiente" && ids.Contains(f.Id_Productos));
+        if (diaDesde is not null) faltantes = faltantes.Where(f => f.Fecha >= diaDesde);
+        if (fin is not null) faltantes = faltantes.Where(f => f.Fecha < fin);
+        var listaFaltantes = (await faltantes.OrderByDescending(f => f.Fecha).ToListAsync(ct))
+            .Select(f => new FaltantePendienteReporte(f.Id_Faltantes_Stock, f.Producto?.Descripcion ?? "", f.Id_Lavados, f.CantidadFaltante, f.Fecha))
+            .ToList();
+        return new ReporteStock(lineas, listaFaltantes);
+    }
+
+    public async Task<ReporteCaja> ObtenerReporteCajaAsync(DateTime? desde, DateTime? hasta, CancellationToken ct)
+    {
+        var (diaDesde, fin) = Rango(desde, hasta);
+        var consulta = db.Cajas.AsNoTracking().Include(c => c.Movimientos).AsQueryable();
+        if (diaDesde is not null) consulta = consulta.Where(c => c.FechaCierre == null || c.FechaCierre >= diaDesde);
+        if (fin is not null) consulta = consulta.Where(c => c.FechaApertura < fin);
+        var cajas = await consulta.OrderByDescending(c => c.FechaApertura).ToListAsync(ct);
+        var lineas = cajas.Select(c =>
+        {
+            var resumen = ReglasNegocio.ResumirCaja(c.MontoInicial, c.Movimientos.Select(m => (m.Tipo, m.MedioPago, m.Importe, m.Estado == ReglasNegocio.MovimientoAnulado)));
+            return new LineaCajaReporte(c.Id_Cajas, c.FechaApertura, c.FechaCierre, c.Estado, c.MontoInicial, resumen.Saldo, resumen.Medios);
+        }).ToList();
+        var totales = new[] { "Efectivo", "Débito", "Crédito" }.Select(medio => (
+            medio,
+            lineas.Sum(c => c.Medios.Single(x => x.Medio == medio).Ingresos),
+            lineas.Sum(c => c.Medios.Single(x => x.Medio == medio).Egresos))).ToList();
+        return new ReporteCaja(lineas, totales);
+    }
+
+    private (DateTime? Desde, DateTime? Fin) Rango(DateTime? desde, DateTime? hasta)
+    {
+        var diaDesde = Dia(desde);
+        var diaHasta = Dia(hasta);
+        if (diaDesde is not null && diaHasta is not null && diaHasta < diaDesde)
+            throw new ReglaNegocioException("La fecha hasta no puede ser anterior a la fecha desde.");
+        return (diaDesde, diaHasta?.AddDays(1));
     }
 
     private static IEnumerable<CajaMovimiento> Vigentes(IEnumerable<CajaMovimiento> movimientos) =>

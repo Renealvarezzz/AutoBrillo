@@ -20,7 +20,8 @@ public partial class Usuarios
         if (!await Autenticacion.ValidarSesionAsync()) { Navegacion.NavigateTo("login", true); return; }
         if (!await Autenticacion.EsAdministradorAsync()) { Navegacion.NavigateTo("inicio", true); return; }
         idSesion = await Autenticacion.ObtenerIdUsuarioAsync();
-        await CargarAsync();
+        try { await CargarAsync(); }
+        catch (SinConexionException ex) { await Alertas.MostrarErrorGeneralAsync("Sin conexión", ex.Message); }
         cargando = false;
     }
 

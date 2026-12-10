@@ -108,6 +108,24 @@ else
                                     </NavLink>
                                 </li>
                             }
+                            @if (esAdministrador || esSupervisor)
+                            {
+                                <li class="nav-item">
+                                    <NavLink href="reporte-stock" class="nav-link" Match="NavLinkMatch.All">
+                                        <i class="nav-icon bi bi-clipboard-data" aria-hidden="true"></i>
+                                        <p>Reporte de stock</p>
+                                    </NavLink>
+                                </li>
+                            }
+                            @if (esAdministrador || esCaja)
+                            {
+                                <li class="nav-item">
+                                    <NavLink href="reporte-caja" class="nav-link" Match="NavLinkMatch.All">
+                                        <i class="nav-icon bi bi-bar-chart" aria-hidden="true"></i>
+                                        <p>Reporte de caja</p>
+                                    </NavLink>
+                                </li>
+                            }
                         }
                         @if (esAdministrador)
                         {
@@ -180,6 +198,12 @@ else
                                 <NavLink href="compras" class="nav-link" Match="NavLinkMatch.All">
                                     <i class="nav-icon bi bi-cart" aria-hidden="true"></i>
                                     <p>Compras</p>
+                                </NavLink>
+                            </li>
+                            <li class="nav-item">
+                                <NavLink href="reporte-stock" class="nav-link" Match="NavLinkMatch.All">
+                                    <i class="nav-icon bi bi-clipboard-data" aria-hidden="true"></i>
+                                    <p>Reporte de stock</p>
                                 </NavLink>
                             </li>
                         }

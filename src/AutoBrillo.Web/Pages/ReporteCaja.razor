@@ -1,0 +1,64 @@
+@page "/reporte-caja"
+@inherits PaginaOperativa
+<PageTitle>Reporte de caja | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">REPORTES</p>
+        <h1>Reporte de caja</h1>
+        <p>Cajas del período, con apertura, cierre y saldo. Los ingresos y egresos no cuentan los movimientos anulados. No se exporta a archivo.</p>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="caja-desde">Desde</label>
+                <input id="caja-desde" type="date" @bind="desde" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="campo-abm">
+                <label for="caja-hasta">Hasta</label>
+                <input id="caja-hasta" type="date" @bind="hasta" @bind:format="yyyy-MM-dd" />
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Consultar">Consultar</button>
+        </div>
+        <h2>Cajas</h2>
+        <TablaDatos Id="tabla-reporte-cajas" Datos="cajas">
+            <thead><tr><th>Apertura</th><th>Cierre</th><th>Estado</th><th>Monto inicial</th><th>Saldo</th><th>Ingresos</th><th>Egresos</th></tr></thead>
+            <tbody>
+                @foreach (var caja in cajas)
+                {
+                    <tr>
+                        <td data-order="@caja.FechaApertura.ToString("yyyyMMddHHmmss")">@Fecha(caja.FechaApertura)</td>
+                        <td data-order="@(caja.FechaCierre?.ToString("yyyyMMddHHmmss"))">@(caja.FechaCierre is DateTime cierre ? Fecha(cierre) : "")</td>
+                        <td>@caja.Estado</td>
+                        <td data-order="@caja.MontoInicial.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(caja.MontoInicial)</td>
+                        <td data-order="@caja.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(caja.Saldo)</td>
+                        <td>@TextoMedios(caja.Medios, true)</td>
+                        <td>@TextoMedios(caja.Medios, false)</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+        <h2>Totales por medio de pago</h2>
+        <TablaDatos Id="tabla-reporte-medios" Datos="totales">
+            <thead><tr><th>Medio</th><th>Ingresos</th><th>Egresos</th></tr></thead>
+            <tbody>
+                @foreach (var medio in totales)
+                {
+                    <tr>
+                        <td>@medio.Medio</td>
+                        <td data-order="@medio.Ingresos.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(medio.Ingresos)</td>
+                        <td data-order="@medio.Egresos.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(medio.Egresos)</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

@@ -17,7 +17,7 @@ public class ServicioGestion(HttpClient http)
     {
         HttpResponseMessage respuesta;
         try { respuesta = await http.GetAsync(url); }
-        catch (HttpRequestException) { return default; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new SinConexionException(); }
 
         using (respuesta)
         {
@@ -28,71 +28,75 @@ public class ServicioGestion(HttpClient http)
         }
     }
 
-    public async Task<string?> GuardarRolAsync(RolDto rol)
-    {
-        var respuesta = rol.Id_Roles == 0
-            ? await http.PostAsJsonAsync("api/roles", new { descripcion = rol.Descripcion })
-            : await http.PutAsJsonAsync($"api/roles/{rol.Id_Roles}", new { descripcion = rol.Descripcion });
-        return await LeerErrorAsync(respuesta);
-    }
+    public Task<string?> GuardarRolAsync(RolDto rol) => Proteger(() => rol.Id_Roles == 0
+        ? http.PostAsJsonAsync("api/roles", new { descripcion = rol.Descripcion })
+        : http.PutAsJsonAsync($"api/roles/{rol.Id_Roles}", new { descripcion = rol.Descripcion }));
 
-    public async Task<string?> EliminarRolAsync(int id) => await LeerErrorAsync(await http.DeleteAsync($"api/roles/{id}"));
+    public Task<string?> EliminarRolAsync(int id) => Proteger(() => http.DeleteAsync($"api/roles/{id}"));
 
     public async Task<string?> GuardarUsuarioAsync(UsuarioEdicionDto usuario)
     {
         var datos = new { nombre = usuario.Nombre, password = usuario.Password, id_Roles = usuario.Id_Roles, id_Personas = usuario.Id_Personas };
-        var respuesta = usuario.Id_Usuarios == 0
-            ? await http.PostAsJsonAsync("api/usuarios", datos)
-            : await http.PutAsJsonAsync($"api/usuarios/{usuario.Id_Usuarios}", datos);
-        return await LeerErrorAsync(respuesta);
+        return await Proteger(() => usuario.Id_Usuarios == 0
+            ? http.PostAsJsonAsync("api/usuarios", datos)
+            : http.PutAsJsonAsync($"api/usuarios/{usuario.Id_Usuarios}", datos));
     }
 
-    public async Task<string?> EliminarUsuarioAsync(int id) => await LeerErrorAsync(await http.DeleteAsync($"api/usuarios/{id}"));
+    public Task<string?> EliminarUsuarioAsync(int id) => Proteger(() => http.DeleteAsync($"api/usuarios/{id}"));
 
-    public async Task<string?> CambiarEstadoUsuarioAsync(int id, bool activo) =>
-        await LeerErrorAsync(await http.PatchAsJsonAsync($"api/usuarios/{id}/estado", new { activo }));
+    public Task<string?> CambiarEstadoUsuarioAsync(int id, bool activo) =>
+        Proteger(() => http.PatchAsJsonAsync($"api/usuarios/{id}/estado", new { activo }));
 
     public async Task<string?> GuardarPersonaAsync(PersonaEdicionDto persona)
     {
         var datos = new { nombre = persona.Nombre, documento = persona.Documento, telefono = persona.Telefono, id_Tipos_Personas = persona.Id_Tipos_Personas, limiteCredito = persona.LimiteCredito };
-        var respuesta = persona.Id_Personas == 0
-            ? await http.PostAsJsonAsync("api/personas", datos)
-            : await http.PutAsJsonAsync($"api/personas/{persona.Id_Personas}", datos);
-        return await LeerErrorAsync(respuesta);
+        return await Proteger(() => persona.Id_Personas == 0
+            ? http.PostAsJsonAsync("api/personas", datos)
+            : http.PutAsJsonAsync($"api/personas/{persona.Id_Personas}", datos));
     }
 
-    public async Task<string?> CambiarEstadoPersonaAsync(int id, bool activo) =>
-        await LeerErrorAsync(await http.PatchAsJsonAsync($"api/personas/{id}/estado", new { activo }));
+    public Task<string?> CambiarEstadoPersonaAsync(int id, bool activo) =>
+        Proteger(() => http.PatchAsJsonAsync($"api/personas/{id}/estado", new { activo }));
 
-    public async Task<string?> EliminarPersonaAsync(int id) => await LeerErrorAsync(await http.DeleteAsync($"api/personas/{id}"));
+    public Task<string?> EliminarPersonaAsync(int id) => Proteger(() => http.DeleteAsync($"api/personas/{id}"));
 
     public async Task<string?> GuardarTipoPersonaAsync(TipoPersonaDto tipo)
     {
-        var respuesta = tipo.Id_Tipos_Personas == 0
-            ? await http.PostAsJsonAsync("api/tipos-personas", new { descripcion = tipo.Descripcion })
-            : await http.PutAsJsonAsync($"api/tipos-personas/{tipo.Id_Tipos_Personas}", new { descripcion = tipo.Descripcion });
-        return await LeerErrorAsync(respuesta);
+        return await Proteger(() => tipo.Id_Tipos_Personas == 0
+            ? http.PostAsJsonAsync("api/tipos-personas", new { descripcion = tipo.Descripcion })
+            : http.PutAsJsonAsync($"api/tipos-personas/{tipo.Id_Tipos_Personas}", new { descripcion = tipo.Descripcion }));
     }
 
-    public async Task<string?> EliminarTipoPersonaAsync(int id) => await LeerErrorAsync(await http.DeleteAsync($"api/tipos-personas/{id}"));
+    public Task<string?> EliminarTipoPersonaAsync(int id) => Proteger(() => http.DeleteAsync($"api/tipos-personas/{id}"));
 
     public async Task<string?> GuardarProductoAsync(ProductoEdicionDto producto)
     {
         var datos = new { descripcion = producto.Descripcion, precioDeCosto = producto.PrecioDeCosto, precioDeVenta = producto.PrecioDeVenta, stockActual = producto.StockActual, id_Tipos_Productos = producto.Id_Tipos_Productos };
-        var respuesta = producto.Id_Productos == 0 ? await http.PostAsJsonAsync("api/productos", datos) : await http.PutAsJsonAsync($"api/productos/{producto.Id_Productos}", datos);
-        return await LeerErrorAsync(respuesta);
+        return await Proteger(() => producto.Id_Productos == 0 ? http.PostAsJsonAsync("api/productos", datos) : http.PutAsJsonAsync($"api/productos/{producto.Id_Productos}", datos));
     }
 
-    public async Task<string?> CambiarEstadoProductoAsync(int id, bool activo) => await LeerErrorAsync(await http.PatchAsJsonAsync($"api/productos/{id}/estado", new { activo }));
-    public async Task<string?> EliminarProductoAsync(int id) => await LeerErrorAsync(await http.DeleteAsync($"api/productos/{id}"));
+    public Task<string?> CambiarEstadoProductoAsync(int id, bool activo) => Proteger(() => http.PatchAsJsonAsync($"api/productos/{id}/estado", new { activo }));
+    public Task<string?> EliminarProductoAsync(int id) => Proteger(() => http.DeleteAsync($"api/productos/{id}"));
 
     public async Task<string?> GuardarTipoProductoAsync(TipoProductoDto tipo)
     {
-        var respuesta = tipo.Id_Tipos_Productos == 0 ? await http.PostAsJsonAsync("api/tipos-productos", new { descripcion = tipo.Descripcion }) : await http.PutAsJsonAsync($"api/tipos-productos/{tipo.Id_Tipos_Productos}", new { descripcion = tipo.Descripcion });
-        return await LeerErrorAsync(respuesta);
+        return await Proteger(() => tipo.Id_Tipos_Productos == 0 ? http.PostAsJsonAsync("api/tipos-productos", new { descripcion = tipo.Descripcion }) : http.PutAsJsonAsync($"api/tipos-productos/{tipo.Id_Tipos_Productos}", new { descripcion = tipo.Descripcion }));
     }
 
-    public async Task<string?> EliminarTipoProductoAsync(int id) => await LeerErrorAsync(await http.DeleteAsync($"api/tipos-productos/{id}"));
+    public Task<string?> EliminarTipoProductoAsync(int id) => Proteger(() => http.DeleteAsync($"api/tipos-productos/{id}"));
+
+    private async Task<string?> Proteger(Func<Task<HttpResponseMessage>> envio)
+    {
+        try
+        {
+            using var respuesta = await envio();
+            return await LeerErrorAsync(respuesta);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return MensajesConexion.Texto;
+        }
+    }
 
     private static async Task<string?> LeerErrorAsync(HttpResponseMessage respuesta)
     {

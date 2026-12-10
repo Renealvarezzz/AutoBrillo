@@ -14,7 +14,8 @@ public partial class Personas
     {
         if (!await Autenticacion.ValidarSesionAsync()) { Navegacion.NavigateTo("login", true); return; }
         if (!await Autenticacion.EsAdministradorAsync()) { Navegacion.NavigateTo("inicio", true); return; }
-        await CargarAsync();
+        try { await CargarAsync(); }
+        catch (SinConexionException ex) { await Alertas.MostrarErrorGeneralAsync("Sin conexión", ex.Message); }
         cargando = false;
     }
 

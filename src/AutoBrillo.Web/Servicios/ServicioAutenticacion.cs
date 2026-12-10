@@ -34,7 +34,9 @@ public class ServicioAutenticacion(HttpClient http, IJSRuntime js)
     /// <returns>Null cuando el acceso fue correcto; un mensaje cuando falló.</returns>
     public async Task<string?> LoginAsync(string nombre, string password)
     {
-        var respuesta = await http.PostAsJsonAsync("api/auth/login", new { nombre, password });
+        HttpResponseMessage respuesta;
+        try { respuesta = await http.PostAsJsonAsync("api/auth/login", new { nombre, password }); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return MensajesConexion.Texto; }
         if (!respuesta.IsSuccessStatusCode)
             return "Nombre o contraseña incorrectos.";
 
@@ -95,7 +97,9 @@ public class ServicioAutenticacion(HttpClient http, IJSRuntime js)
         if (string.IsNullOrWhiteSpace(token)) return false;
 
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var respuesta = await http.GetAsync("api/auth/me");
+        HttpResponseMessage respuesta;
+        try { respuesta = await http.GetAsync("api/auth/me"); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new SinConexionException(); }
         if (!respuesta.IsSuccessStatusCode) return false;
 
         var datos = await respuesta.Content.ReadFromJsonAsync<MeResponse>();

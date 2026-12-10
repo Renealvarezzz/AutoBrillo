@@ -55,6 +55,7 @@ public class AuthController(IUserRepository usuarios, IRolRepository roles, Pass
     /// Ejemplo de solicitud: { "nombre": "ana", "password": "clave123" }.
     /// </summary>
     /// <returns>200 con token y usuario; 401 cuando el nombre o la contraseña no coinciden.</returns>
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login(CredencialesRequest request, CancellationToken cancellationToken)
     {

@@ -21,7 +21,7 @@ Las tablas y el orden de las migraciones están en [Módulos, tablas y migracion
 | `Administrador` | Todas las rutas, incluidas altas, anulaciones, precios y comisiones. |
 | `Supervisor` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Crear y modificar reservas. Registrar ventas y consultar cuentas por cobrar. No abre la caja, no cobra y no cambia el límite de crédito. |
 | `Caja` | Lo mismo que Supervisor, más abrir, mover y cerrar la caja, cobrar al contado y registrar pagos de cuentas por cobrar. |
-| `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. No gestiona reservas. |
+| `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. Ver el reporte de stock. No gestiona reservas. |
 | `Funcionario` | Ver sus propios lavados y comisiones. No ve los de otra persona, no ve ventas, no termina ni edita lavados y no gestiona reservas. |
 
 Anular una compra, un lavado o una venta, y cambiar precios o comisiones, queda en `Administrador`.
@@ -388,6 +388,17 @@ El `Administrador` anula un movimiento manual mientras su caja está abierta. Qu
 ```
 
 La fecha y el usuario del movimiento salen del servidor y de la sesión, no del body.
+
+## Reportes
+
+Sin exportación a archivo.
+
+| Método | Ruta | Quién | Qué devuelve |
+|---|---|---|---|
+| `GET` | `/api/reportes/stock` | `Administrador`, `Supervisor`, `Stock` | Existencia actual, entradas, salidas, consumos y ajustes del período, y faltantes pendientes. Filtros `desde`, `hasta` e `idProducto`. |
+| `GET` | `/api/reportes/caja` | `Administrador`, `Caja` | Cajas del período con apertura, cierre y saldo, y totales de ingresos y egresos por medio. Los movimientos anulados no entran. El monto inicial no se suma como ingreso. |
+
+Una compra y una anulación de lavado cuentan como entrada. Una venta y una anulación de compra, como salida. Un lavado y el consumo de un servicio, como consumo. Un ajuste o un consumo interno, como ajuste.
 
 ## Comisiones
 

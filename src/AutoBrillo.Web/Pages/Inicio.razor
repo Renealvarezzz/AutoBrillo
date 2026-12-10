@@ -9,6 +9,10 @@
 {
     <p>Comprobando tu sesión...</p>
 }
+else if (!string.IsNullOrWhiteSpace(mensajeConexion))
+{
+    <p role="alert">@mensajeConexion</p>
+}
 else
 {
     @* Este bloque se muestra únicamente cuando la sesión fue validada. *@

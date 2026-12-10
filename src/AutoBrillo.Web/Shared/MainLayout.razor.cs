@@ -15,6 +15,7 @@ public partial class MainLayout
     private bool esOperacion;
     private bool esFuncionario;
     private bool esCaja;
+    private bool esSupervisor;
     private bool sesionLista;
     private bool adminIniciado;
 
@@ -36,6 +37,7 @@ public partial class MainLayout
             || roles.Contains(RolesPantalla.Caja, StringComparer.OrdinalIgnoreCase);
         esFuncionario = roles.Contains(RolesPantalla.Funcionario, StringComparer.OrdinalIgnoreCase);
         esCaja = roles.Contains(RolesPantalla.Caja, StringComparer.OrdinalIgnoreCase);
+        esSupervisor = roles.Contains(RolesPantalla.Supervisor, StringComparer.OrdinalIgnoreCase);
         sesionLista = true;
     }
 

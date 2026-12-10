@@ -13,6 +13,10 @@ public static class ReglasNegocio
 {
     public const string Entrada = "Entrada";
     public const string Salida = "Salida";
+    public const string ClaseEntrada = "Entrada";
+    public const string ClaseSalida = "Salida";
+    public const string ClaseConsumo = "Consumo";
+    public const string ClaseAjuste = "Ajuste";
 
     public static decimal CalcularComision(decimal importeVenta, decimal porcentaje, int participantes) =>
         RepartirComision(importeVenta, porcentaje, participantes)[0];
@@ -158,6 +162,64 @@ public static class ReglasNegocio
         }
 
         return new[] { "Efectivo", "Débito", "Crédito" }.Select(medio => (medio, saldos[medio])).ToList();
+    }
+
+    /// <summary>
+    /// Entrada de compra o de anulación, salida de venta, consumo de lavado o de servicio, y el resto es ajuste.
+    /// </summary>
+    public static string ClasificarMovimientoStock(string tipo, string? origen)
+    {
+        var texto = origen?.Trim() ?? "";
+        if (texto.Equals("Lavado", StringComparison.OrdinalIgnoreCase) || texto.Equals("Consumo servicio", StringComparison.OrdinalIgnoreCase))
+            return ClaseConsumo;
+        if (texto.Equals("Ajuste", StringComparison.OrdinalIgnoreCase)
+            || texto.StartsWith("Ajuste ", StringComparison.OrdinalIgnoreCase)
+            || texto.Equals("Consumo interno", StringComparison.OrdinalIgnoreCase))
+            return ClaseAjuste;
+        return tipo switch
+        {
+            Entrada => ClaseEntrada,
+            Salida => ClaseSalida,
+            _ => throw new ReglaNegocioException("El tipo de movimiento debe ser Entrada o Salida.")
+        };
+    }
+
+    /// <summary>Suma las cantidades de cada clase. Cada movimiento entra en una sola.</summary>
+    public static (decimal Entradas, decimal Salidas, decimal Consumos, decimal Ajustes) SumarClasesStock(IEnumerable<(string Tipo, string Origen, decimal Cantidad)> movimientos)
+    {
+        decimal entradas = 0, salidas = 0, consumos = 0, ajustes = 0;
+        foreach (var (tipo, origen, cantidad) in movimientos)
+        {
+            if (cantidad <= 0 || cantidad != decimal.Truncate(cantidad))
+                throw new ReglaNegocioException("La cantidad del movimiento debe ser un entero mayor a cero.");
+            switch (ClasificarMovimientoStock(tipo, origen))
+            {
+                case ClaseEntrada: entradas += cantidad; break;
+                case ClaseSalida: salidas += cantidad; break;
+                case ClaseConsumo: consumos += cantidad; break;
+                default: ajustes += cantidad; break;
+            }
+        }
+
+        return (entradas, salidas, consumos, ajustes);
+    }
+
+    /// <summary>
+    /// Saldo de la caja y totales por medio. Los movimientos anulados no entran.
+    /// El monto inicial no es un ingreso: suma al saldo y queda aparte.
+    /// </summary>
+    public static (decimal Saldo, IReadOnlyList<(string Medio, decimal Ingresos, decimal Egresos)> Medios) ResumirCaja(
+        decimal montoInicial,
+        IEnumerable<(string Tipo, string Medio, decimal Importe, bool Anulado)> movimientos)
+    {
+        var vigentes = movimientos.Where(m => !m.Anulado).Select(m => (m.Tipo, m.Medio, m.Importe)).ToList();
+        var saldo = CalcularSaldoCaja(montoInicial, vigentes.Select(m => (m.Tipo, m.Importe)));
+        var medios = new[] { "Efectivo", "Débito", "Crédito" }.Select(medio =>
+        {
+            var delMedio = vigentes.Where(m => m.Medio == medio);
+            return (medio, delMedio.Where(m => m.Tipo == IngresoCaja).Sum(m => m.Importe), delMedio.Where(m => m.Tipo == EgresoCaja).Sum(m => m.Importe));
+        }).ToList();
+        return (saldo, medios);
     }
 
     /// <summary>Un lavado se puede asociar a una venta si está registrado o terminado y no tiene otra venta activa.</summary>

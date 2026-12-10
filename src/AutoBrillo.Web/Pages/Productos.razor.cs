@@ -14,7 +14,9 @@ public partial class Productos
     {
         if (!await Autenticacion.ValidarSesionAsync()) { Navegacion.NavigateTo("login", true); return; }
         if (!await Autenticacion.EsAdministradorAsync()) { Navegacion.NavigateTo("inicio", true); return; }
-        await CargarAsync(); cargando = false;
+        try { await CargarAsync(); }
+        catch (SinConexionException ex) { await Alertas.MostrarErrorGeneralAsync("Sin conexión", ex.Message); }
+        cargando = false;
     }
 
     private async Task CargarAsync() { productos = await Gestion.ObtenerProductosAsync() ?? []; tipos = await Gestion.ObtenerTiposProductosAsync() ?? []; }

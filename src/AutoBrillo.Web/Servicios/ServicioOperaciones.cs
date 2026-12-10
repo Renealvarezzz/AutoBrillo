@@ -6,6 +6,14 @@ namespace AutoBrillo.Web.Servicios;
 /// <summary>La API respondió 403. La pantalla lo muestra en lugar de una lista vacía.</summary>
 public class AccesoDenegadoException(string mensaje) : Exception(mensaje);
 
+/// <summary>No hubo respuesta del servidor. Los datos ya guardados siguen en la base.</summary>
+public class SinConexionException() : Exception(MensajesConexion.Texto);
+
+public static class MensajesConexion
+{
+    public const string Texto = "No hay conexión con el servidor. Los datos ya guardados siguen en el sistema. Volvé a intentar cuando vuelva la conexión.";
+}
+
 /// <summary>HTTP/JSON de vehículos, servicios, inventario y compras.</summary>
 public class ServicioOperaciones(HttpClient http)
 {
@@ -15,7 +23,7 @@ public class ServicioOperaciones(HttpClient http)
     {
         HttpResponseMessage respuesta;
         try { respuesta = await http.GetAsync(url); }
-        catch (HttpRequestException) { return default; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { throw new SinConexionException(); }
 
         using (respuesta)
         {
@@ -31,14 +39,21 @@ public class ServicioOperaciones(HttpClient http)
     public async Task<(string? Error, T? Dato)> PostLeerAsync<T>(string url, object datos)
     {
         using var solicitud = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(datos) };
-        using var respuesta = await http.SendAsync(solicitud);
-        if (respuesta.IsSuccessStatusCode)
+        try
         {
-            if (respuesta.StatusCode == HttpStatusCode.NoContent) return (null, default);
-            return (null, await respuesta.Content.ReadFromJsonAsync<T>());
-        }
+            using var respuesta = await http.SendAsync(solicitud);
+            if (respuesta.IsSuccessStatusCode)
+            {
+                if (respuesta.StatusCode == HttpStatusCode.NoContent) return (null, default);
+                return (null, await respuesta.Content.ReadFromJsonAsync<T>());
+            }
 
-        return (await TextoErrorAsync(respuesta), default);
+            return (await TextoErrorAsync(respuesta), default);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return (MensajesConexion.Texto, default);
+        }
     }
     public Task<string?> PutAsync(string url, object datos) => EnviarAsync(HttpMethod.Put, url, datos);
     public Task<string?> PatchAsync(string url, object datos) => EnviarAsync(HttpMethod.Patch, url, datos);
@@ -47,8 +62,15 @@ public class ServicioOperaciones(HttpClient http)
     public async Task<string?> EnviarAsync(HttpMethod metodo, string url, object? datos)
     {
         using var solicitud = new HttpRequestMessage(metodo, url) { Content = datos is null ? null : JsonContent.Create(datos) };
-        using var respuesta = await http.SendAsync(solicitud);
-        return await LeerErrorAsync(respuesta);
+        try
+        {
+            using var respuesta = await http.SendAsync(solicitud);
+            return await LeerErrorAsync(respuesta);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return MensajesConexion.Texto;
+        }
     }
 
     private static async Task<string?> LeerErrorAsync(HttpResponseMessage respuesta)

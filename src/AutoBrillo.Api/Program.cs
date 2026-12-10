@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using AutoBrillo.Api.Seguridad;
+using Microsoft.AspNetCore.Authorization;
 using AutoBrillo.Repository.Datos;
 using AutoBrillo.Repository.Repositorios;
 using AutoBrillo.Repository.Seguridad;
@@ -121,7 +122,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         }
     };
 });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(opciones =>
+{
+    opciones.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 var app = builder.Build();
 
@@ -132,7 +138,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // Endpoint simple para confirmar que el servicio responde sin hacer login.
-app.MapGet("/health", () => Results.Ok(new { estado = "correcto" }));
+app.MapGet("/health", () => Results.Ok(new { estado = "correcto" })).AllowAnonymous();
 
 // Comprueba en modo solo lectura que PostgreSQL/Supabase acepta conexiones.
 // No consulta ni modifica usuarios: sirve para confirmar que la API y la base están disponibles.
@@ -150,7 +156,7 @@ app.MapGet("/health/base-datos", async (AutoBrilloDbContext contexto, Cancellati
         // No se devuelven detalles internos ni cadenas de conexión al cliente.
         return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-});
+}).AllowAnonymous();
 
 // Activa los endpoints definidos en los controladores, por ejemplo AuthController.
 app.MapControllers();

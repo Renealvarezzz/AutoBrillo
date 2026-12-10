@@ -1,3 +1,5 @@
+using AutoBrillo.Web.Servicios;
+
 namespace AutoBrillo.Web.Pages;
 
 /// <summary>
@@ -8,6 +10,7 @@ public partial class Inicio
 {
     // Mientras se consulta la API, la vista muestra el mensaje "Comprobando tu sesión...".
     private bool cargando = true;
+    private string? mensajeConexion;
 
     /// <summary>
     /// Se ejecuta al abrir la página.
@@ -16,9 +19,18 @@ public partial class Inicio
     protected override async Task OnInitializedAsync()
     {
         // Si no existe sesión o el JWT es inválido, la persona vuelve al Login.
-        if (!await Autenticacion.ValidarSesionAsync())
+        try
         {
-            Navegacion.NavigateTo("login", forceLoad: true);
+            if (!await Autenticacion.ValidarSesionAsync())
+            {
+                Navegacion.NavigateTo("login", forceLoad: true);
+                return;
+            }
+        }
+        catch (SinConexionException ex)
+        {
+            mensajeConexion = ex.Message;
+            cargando = false;
             return;
         }
 

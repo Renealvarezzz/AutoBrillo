@@ -21,7 +21,18 @@ public abstract class PaginaOperativa : ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        if (!await Autenticacion.ValidarSesionAsync()) { Navegacion.NavigateTo("login", true); return; }
+        try
+        {
+            if (!await Autenticacion.ValidarSesionAsync()) { Navegacion.NavigateTo("login", true); return; }
+        }
+        catch (SinConexionException ex)
+        {
+            mensajeAcceso = ex.Message;
+            cargando = false;
+            await Alertas.MostrarErrorGeneralAsync("Sin conexión", ex.Message);
+            return;
+        }
+
         esAdministrador = await Autenticacion.EsAdministradorAsync();
         if (!await Autenticacion.TieneAlgunRolAsync(RolesPermitidos))
         {
@@ -35,6 +46,11 @@ public abstract class PaginaOperativa : ComponentBase
         {
             mensajeAcceso = ex.Message;
             await Alertas.MostrarErrorGeneralAsync("Acceso denegado", ex.Message);
+        }
+        catch (SinConexionException ex)
+        {
+            mensajeAcceso = ex.Message;
+            await Alertas.MostrarErrorGeneralAsync("Sin conexión", ex.Message);
         }
 
         cargando = false;
