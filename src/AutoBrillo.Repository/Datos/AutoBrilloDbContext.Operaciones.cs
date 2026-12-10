@@ -127,6 +127,7 @@ public partial class AutoBrilloDbContext
             .HasFilter("\"Id_Lavados\" IS NOT NULL AND \"Estado\" <> 'Anulada'")
             .HasDatabaseName("ux_ventas_lavado_activa");
         venta.HasOne(x => x.Lavado).WithMany().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Restrict);
+        venta.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.Id_Personas).OnDelete(DeleteBehavior.Restrict);
         venta.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
         venta.HasOne(x => x.UsuarioAnulacion).WithMany().HasForeignKey(x => x.Id_Usuarios_Anulacion).OnDelete(DeleteBehavior.Restrict);
         venta.HasMany(x => x.Detalles).WithOne().HasForeignKey(x => x.Id_Ventas).OnDelete(DeleteBehavior.Cascade);

@@ -3,10 +3,11 @@ using Microsoft.AspNetCore.Components;
 namespace AutoBrillo.Web.Pages;
 public partial class Ventas
 {
-    private List<ProductoDto> productos=[]; private List<LavadoSprintDto> lavados=[]; private List<VentaSprintDto> ventas=[]; private List<VentaLineaEdicion> lineas=[];
+    private List<ProductoDto> productos=[]; private List<LavadoSprintDto> lavados=[]; private List<VentaSprintDto> ventas=[]; private List<VentaLineaEdicion> lineas=[]; private List<ClienteCreditoDto> clientesCredito=[];
     private readonly Dictionary<int, CobroEdicion> cobros = [];
-    private int idLavado,producto,idCobro; private decimal cantidad=1; private string condicion="Contado"; private bool puedeCobrarContado;
-    protected override async Task CargarAsync(){puedeCobrarContado=await Autenticacion.TieneAlgunRolAsync(RolesPantalla.Administrador, RolesPantalla.Caja);productos=(await Gestion.ObtenerProductosAsync()??[]).ToList();lavados=await Operaciones.ObtenerAsync<List<LavadoSprintDto>>("api/lavados")??[];ventas=await Operaciones.ObtenerAsync<List<VentaSprintDto>>("api/ventas")??[];}
+    private int idLavado,producto,idCobro,idCliente; private decimal cantidad=1; private string condicion="Contado"; private bool puedeCobrarContado;
+    private ClienteCreditoDto? clienteElegido => clientesCredito.FirstOrDefault(c => c.Id_Personas == idCliente);
+    protected override async Task CargarAsync(){puedeCobrarContado=await Autenticacion.TieneAlgunRolAsync(RolesPantalla.Administrador, RolesPantalla.Caja);productos=(await Gestion.ObtenerProductosAsync()??[]).ToList();lavados=await Operaciones.ObtenerAsync<List<LavadoSprintDto>>("api/lavados")??[];ventas=await Operaciones.ObtenerAsync<List<VentaSprintDto>>("api/ventas")??[];clientesCredito=(await Operaciones.ObtenerAsync<CuentasPorCobrarDto>("api/cuentas-por-cobrar"))?.Clientes.Where(c => c.Activo).ToList()??[];}
     private void Agregar(){if(producto==0||cantidad<=0)return;lineas.Add(new(producto,cantidad));producto=0;cantidad=1;}
     private void CambiarLavado(ChangeEventArgs e)
     {
@@ -20,7 +21,7 @@ public partial class Ventas
     }
     private bool LavadoDisponibleParaVenta(LavadoSprintDto lavado) =>
         lavado.Estado is "Registrado" or "Terminado" && !ventas.Any(v => v.Id_Lavados == lavado.Id_Lavados && v.Estado != "Anulada");
-    private async Task Registrar(){if(lineas.Count==0){await Alertas.MostrarErrorGeneralAsync("Revisá los datos","Agregá al menos un producto o servicio.");return;}var err=await Operaciones.PostAsync("api/ventas",new{id_Lavados=idLavado==0?(int?)null:idLavado,condicion,detalles=lineas.Select(x=>new{id_Productos=x.Id_Productos,cantidad=x.Cantidad})});if(await HuboErrorAsync("No se pudo registrar la venta",err))return;lineas=[];idLavado=0;await CargarAsync();}
+    private async Task Registrar(){if(lineas.Count==0){await Alertas.MostrarErrorGeneralAsync("Revisá los datos","Agregá al menos un producto o servicio.");return;}if(condicion=="Crédito"&&idCliente==0){await Alertas.MostrarErrorGeneralAsync("Revisá los datos","Elegí un cliente para la venta a crédito.");return;}var err=await Operaciones.PostAsync("api/ventas",new{id_Lavados=idLavado==0?(int?)null:idLavado,condicion,id_Personas=condicion=="Crédito"?idCliente:(int?)null,detalles=lineas.Select(x=>new{id_Productos=x.Id_Productos,cantidad=x.Cantidad})});if(await HuboErrorAsync("No se pudo registrar la venta",err))return;lineas=[];idLavado=0;if(condicion!="Crédito")idCliente=0;await CargarAsync();}
     private static bool EsVendible(ProductoDto p) => p.Activo && (p.Tipos.Contains("Servicio") || p.Tipos.Contains("Adicional") || p.Tipos.Count == 0 || p.Tipos.Any(t => t != "Insumo"));
     private void ElegirCobro(VentaSprintDto v){idCobro=v.Id_Ventas; var cobro=CobroDe(v.Id_Ventas); if(cobro.Importe<=0) cobro.Importe=Math.Max(1, v.Total-v.Cobrado);}
     private void CancelarCobro()=>idCobro=0;

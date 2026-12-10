@@ -54,7 +54,7 @@ public class ServicioGestion(HttpClient http)
 
     public async Task<string?> GuardarPersonaAsync(PersonaEdicionDto persona)
     {
-        var datos = new { nombre = persona.Nombre, documento = persona.Documento, telefono = persona.Telefono, id_Tipos_Personas = persona.Id_Tipos_Personas };
+        var datos = new { nombre = persona.Nombre, documento = persona.Documento, telefono = persona.Telefono, id_Tipos_Personas = persona.Id_Tipos_Personas, limiteCredito = persona.LimiteCredito };
         var respuesta = persona.Id_Personas == 0
             ? await http.PostAsJsonAsync("api/personas", datos)
             : await http.PutAsJsonAsync($"api/personas/{persona.Id_Personas}", datos);
@@ -130,6 +130,7 @@ public class PersonaDto
     public string Documento { get; set; } = string.Empty;
     public string? Telefono { get; set; }
     public bool Activo { get; set; }
+    public decimal? LimiteCredito { get; set; }
     public List<int> Id_Tipos_Personas { get; set; } = [];
     public List<string> Tipos { get; set; } = [];
 }
@@ -140,6 +141,7 @@ public class PersonaEdicionDto
     public string Nombre { get; set; } = string.Empty;
     public string Documento { get; set; } = string.Empty;
     public string? Telefono { get; set; }
+    public decimal? LimiteCredito { get; set; }
     public List<int> Id_Tipos_Personas { get; set; } = [];
 }
 

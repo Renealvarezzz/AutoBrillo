@@ -56,15 +56,15 @@ public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
     public async Task<IActionResult> CancelarLavado(int id, AnulacionRequest r, CancellationToken ct) { await repo.AnularLavadoAsync(id, r.Motivo ?? "", User.IdUsuario(), ct); return NoContent(); }
 
     [HttpGet("ventas")]
-    public async Task<IActionResult> Ventas(CancellationToken ct) => Ok((await repo.ObtenerVentasAsync(ct)).Select(x => new { x.Id_Ventas, x.Id_Lavados, x.Fecha, x.Condicion, Usuario = x.Usuario!.Nombre, x.Total, x.Estado, x.MotivoAnulacion, UsuarioAnulacion = x.UsuarioAnulacion?.Nombre,
+    public async Task<IActionResult> Ventas(CancellationToken ct) => Ok((await repo.ObtenerVentasAsync(ct)).Select(x => new { x.Id_Ventas, x.Id_Lavados, x.Id_Personas, Cliente = x.Cliente?.Nombre, x.Fecha, x.Condicion, Usuario = x.Usuario!.Nombre, x.Total, x.Estado, x.MotivoAnulacion, UsuarioAnulacion = x.UsuarioAnulacion?.Nombre,
         Cobrado = x.Cobros.Sum(c => c.Importe), x.Cobros, Detalles = x.Detalles.Select(d => new { d.Id_Productos, Producto = d.Producto!.Descripcion, d.Cantidad, d.PrecioUnitario, d.Subtotal }) }));
     [HttpPost("ventas")]
     public async Task<IActionResult> RegistrarVenta(VentaRequest r, CancellationToken ct)
     {
-        var x = new Venta { Id_Lavados = r.Id_Lavados, Condicion = r.Condicion, Detalles = (r.Detalles ?? []).Select(d => new VentaDetalle { Id_Productos = d.Id_Productos, Cantidad = d.Cantidad }).ToList() };
+        var x = new Venta { Id_Lavados = r.Id_Lavados, Id_Personas = r.Id_Personas, Condicion = r.Condicion, Detalles = (r.Detalles ?? []).Select(d => new VentaDetalle { Id_Productos = d.Id_Productos, Cantidad = d.Cantidad }).ToList() };
         await repo.RegistrarVentaAsync(x, User.IdUsuario(), ct); return Ok(new { x.Id_Ventas, x.Total });
     }
-    [HttpPost("ventas/{id:int}/cobros"), Authorize(Roles = RolesAutoBrillo.Operacion)]
+    [HttpPost("ventas/{id:int}/cobros"), Authorize(Roles = RolesAutoBrillo.AdministracionCaja)]
     public async Task<IActionResult> Cobrar(int id, CobroRequest r, CancellationToken ct)
     {
         var operaCaja = User.IsInRole(RolesAutoBrillo.Administrador) || User.IsInRole(RolesAutoBrillo.Caja);

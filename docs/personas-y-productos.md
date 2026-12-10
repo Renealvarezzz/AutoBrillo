@@ -147,7 +147,7 @@ Al cargar un precio distinto, la fila anterior pasa a `Vigente = false` y se ins
 
 `reservas` guarda cliente, vehículo, sector (1 a 10) y hora de inicio. Dura una hora. El estado es `Pendiente`, `Atendida` o `No se presentó`. No se borra. A los 30 minutos sin llegada el sector queda libre y el estado pasa a `No se presentó`, al leer o al guardar. La restricción `reservas_sin_solape` usa `btree_gist`. `lavados_servicios` guarda el servicio o el adicional y el precio aplicado. `lavados_participantes` son los funcionarios. `lavados_historial_estados` anota cada cambio de estado.
 
-`ventas` puede apuntar a un lavado. Tiene condición, total, estado y anulación. El índice `ux_ventas_lavado_activa` deja una sola venta no anulada por lavado. `ventas_detalle` son las líneas. `cobros` registra medio de pago, importe y usuario. Un cobro al contado también genera un ingreso en la caja abierta. Un cobro a crédito no mueve la caja.
+`ventas` puede apuntar a un lavado y, si es a crédito, a un cliente (`Id_Personas`). Tiene condición, total, estado y anulación. El índice `ux_ventas_lavado_activa` deja una sola venta no anulada por lavado. `ventas_detalle` son las líneas. `cobros` registra medio de pago, importe y usuario. Todo cobro, al contado o de una cuenta por cobrar, genera un ingreso en la caja abierta. `personas.LimiteCredito` es el límite en guaraníes enteros; vacío o cero significa sin crédito.
 
 `cajas` es el turno: monto inicial, usuario y fecha de apertura, y al cerrar el saldo, el usuario y la fecha. `cajas_movimientos` guarda ingresos y egresos con concepto, importe, medio de pago, usuario y fecha. El índice `ux_cajas_abierta` deja una sola caja en estado `Abierta`.
 
@@ -155,7 +155,7 @@ Al cargar un precio distinto, la fila anterior pasa a `Vigente = false` y se ins
 
 ## Migraciones
 
-Hay 22 archivos en `supabase/migrations`. Se ejecutan en el SQL Editor de Supabase, en este orden, antes de desplegar la API que los necesita. No se aplican con la CLI. El historial de migraciones de Supabase queda vacío y la integración de GitHub está desconectada a propósito.
+Los archivos de `supabase/migrations` se ejecutan en el SQL Editor de Supabase, en este orden, antes de desplegar la API que los necesita. No se aplican con la CLI. El historial de migraciones de Supabase queda vacío y la integración de GitHub está desconectada a propósito.
 
 1. `20260906010000_crear_usuarios.sql` — tabla `usuarios` y RLS.
 2. `20260912230000_agregar_roles_y_usuario_rol.sql` — `roles`, datos iniciales y un rol temporal en el usuario.
@@ -179,6 +179,9 @@ Hay 22 archivos en `supabase/migrations`. Se ejecutan en el SQL Editor de Supaba
 20. `20261202090000_renombrar_rol_funcionario.sql` — el rol `Funcionarios` pasa a llamarse `Funcionario`.
 21. `20261202100000_crear_cajas.sql` — `cajas`, `cajas_movimientos` y su RLS. Una sola caja abierta.
 22. `20261202110000_crear_reservas.sql` — `reservas`, RLS, el vínculo opcional `lavados.Id_Reservas` y la exclusión de solape. Requiere la extensión `btree_gist`.
+23. `20261209150000_crear_faltantes_stock.sql` — faltantes pendientes al terminar un lavado sin stock suficiente.
+24. `20261209150100_redondear_comisiones_guaranies.sql` — deja las comisiones existentes en guaraníes enteros.
+25. `20261210180000_limite_credito_y_cliente_en_venta.sql` — `personas.LimiteCredito` y `ventas.Id_Personas`.
 
 `supabase/scripts/opcional_reconciliar_stock.sql` no es una migración. Es un script aparte para reconciliar stock si hiciera falta; no forma parte del orden anterior.
 

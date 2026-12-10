@@ -19,8 +19,8 @@ Las tablas y el orden de las migraciones están en [Módulos, tablas y migracion
 | Rol | Puede |
 |---|---|
 | `Administrador` | Todas las rutas, incluidas altas, anulaciones, precios y comisiones. |
-| `Supervisor` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Crear y modificar reservas. Registrar ventas y cobrar ventas a crédito. No abre la caja ni cobra al contado. |
-| `Caja` | Lo mismo que Supervisor, más abrir, mover y cerrar la caja, y cobrar ventas al contado. |
+| `Supervisor` | Leer personas, productos y vehículos. Registrar, editar y finalizar lavados. Crear y modificar reservas. Registrar ventas y consultar cuentas por cobrar. No abre la caja, no cobra y no cambia el límite de crédito. |
+| `Caja` | Lo mismo que Supervisor, más abrir, mover y cerrar la caja, cobrar al contado y registrar pagos de cuentas por cobrar. |
 | `Stock` | Leer personas y productos. Registrar compras y movimientos de stock. No gestiona reservas. |
 | `Funcionario` | Ver sus propios lavados y comisiones. No ve los de otra persona, no ve ventas, no termina ni edita lavados y no gestiona reservas. |
 
@@ -290,9 +290,11 @@ Un lavado en estado `Registrado` ocupa el sector durante una hora desde `fecha`.
 
 Listar y registrar: `Administrador`, `Supervisor` o `Caja`. Anular: `Administrador`.
 
-Cobrar una venta a crédito no mueve la caja. Cobrar una venta al contado exige `Administrador` o `Caja` y una caja abierta: el cobro entra como ingreso, con su medio de pago. Sin caja abierta, el cobro al contado se rechaza. `Supervisor` puede cobrar crédito y no contado.
+Una venta a crédito exige un cliente registrado y activo con límite entero mayor a cero, y guarda ese cliente. Se rechaza si la deuda pendiente de sus ventas a crédito no anuladas más el total supera el límite, o si el límite está vacío o en cero. Las ventas anteriores no tienen cliente y no generan deuda. El límite lo cambia solo el `Administrador`, en la persona de tipo Cliente.
 
-Anular una venta ya cobrada al contado genera un egreso de compensación si la caja de ese cobro sigue abierta. Si esa caja está cerrada, la anulación se rechaza.
+Cualquier cobro —al contado o de una cuenta por cobrar— exige `Administrador` o `Caja` y una caja abierta: entra como ingreso, con su medio de pago. Sin caja abierta se rechaza. `Supervisor` consulta las cuentas y no registra pagos. Un pago no puede superar el saldo de la venta. Anular la venta a crédito hace que su deuda deje de contar.
+
+Anular una venta ya cobrada genera un egreso de compensación si la caja de ese cobro sigue abierta. Si esa caja está cerrada, la anulación se rechaza.
 
 | Método | Ruta | Acción |
 |---|---|---|
@@ -300,13 +302,16 @@ Anular una venta ya cobrada al contado genera un egreso de compensación si la c
 | `POST` | `/api/ventas` | Registra. Puede vincular un lavado. |
 | `POST` | `/api/ventas/{id}/cobros` | Registra un cobro. |
 | `POST` | `/api/ventas/{id}/anular` | Anula. Body `{ "motivo": "..." }`. |
+| `GET` | `/api/cuentas-por-cobrar` | `Administrador`, `Supervisor` y `Caja`. Clientes con límite, deuda y crédito disponible, y ventas a crédito con total, pagado y saldo. Filtros `idPersona` y `conSaldo=true`. |
+| `POST` | `/api/cuentas-por-cobrar/{idVenta}/pagos` | `Administrador` y `Caja`. Pago parcial de una venta a crédito. Body `{ "medioPago": "Efectivo", "importe": 1000 }`. Entra a la caja abierta. |
 
 Hay como máximo una venta no anulada por lavado.
 
 ```json
 {
   "id_Lavados": 5,
-  "condicion": "Contado",
+  "condicion": "Crédito",
+  "id_Personas": 4,
   "detalles": [{ "id_Productos": 1, "cantidad": 1 }]
 }
 ```

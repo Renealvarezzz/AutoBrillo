@@ -1,6 +1,7 @@
 using AutoBrillo.Api.Contratos;
 using AutoBrillo.Api.Seguridad;
 using AutoBrillo.Model.Entidades;
+using AutoBrillo.Model.Reglas;
 using AutoBrillo.Repository.Repositorios;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,7 @@ public class PersonasController(IPersonaRepository personas, ITipoPersonaReposit
     {
         var validacion = await ValidarAsync(request, null, cancellationToken);
         if (validacion.Error is not null) return validacion.Error;
-        var persona = new Persona { Nombre = request.Nombre.Trim(), Documento = request.Documento.Trim(), Telefono = LimpiarTelefono(request.Telefono), Tipos = validacion.Tipos! };
+        var persona = new Persona { Nombre = request.Nombre.Trim(), Documento = request.Documento.Trim(), Telefono = LimpiarTelefono(request.Telefono), Tipos = validacion.Tipos!, LimiteCredito = LimiteDeCliente(request, validacion.Tipos!) };
         await personas.AgregarAsync(persona, cancellationToken);
         await personas.GuardarCambiosAsync(cancellationToken);
         persona = await personas.ObtenerPorIdAsync(persona.Id_Personas, cancellationToken) ?? persona;
@@ -41,6 +42,7 @@ public class PersonasController(IPersonaRepository personas, ITipoPersonaReposit
         persona.Documento = request.Documento.Trim();
         persona.Telefono = LimpiarTelefono(request.Telefono);
         persona.Tipos = validacion.Tipos!;
+        persona.LimiteCredito = LimiteDeCliente(request, validacion.Tipos!);
         await personas.GuardarCambiosAsync(cancellationToken);
         persona = await personas.ObtenerPorIdAsync(id, cancellationToken) ?? persona;
         return Ok(Convertir(persona));
@@ -91,5 +93,14 @@ public class PersonasController(IPersonaRepository personas, ITipoPersonaReposit
     }
 
     private static string? LimpiarTelefono(string? telefono) => string.IsNullOrWhiteSpace(telefono) ? null : telefono.Trim();
-    private static PersonaResponse Convertir(Persona persona) => new(persona.Id_Personas, persona.Nombre, persona.Documento, persona.Telefono, persona.Activo, persona.Tipos.Select(x => x.Id_Tipos_Personas).ToList(), persona.Tipos.OrderBy(x => x.Descripcion).Select(x => x.Descripcion).ToList());
+
+    /// <summary>Solo un cliente conserva el límite. Quien no es cliente queda sin crédito.</summary>
+    private static decimal? LimiteDeCliente(PersonaRequest request, List<TipoPersona> tipos)
+    {
+        if (!tipos.Any(t => t.Descripcion == "Cliente")) return null;
+        ReglasNegocio.ValidarLimiteCredito(request.LimiteCredito);
+        return request.LimiteCredito;
+    }
+
+    private static PersonaResponse Convertir(Persona persona) => new(persona.Id_Personas, persona.Nombre, persona.Documento, persona.Telefono, persona.Activo, persona.Tipos.Select(x => x.Id_Tipos_Personas).ToList(), persona.Tipos.OrderBy(x => x.Descripcion).Select(x => x.Descripcion).ToList(), persona.LimiteCredito);
 }

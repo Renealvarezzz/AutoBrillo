@@ -38,6 +38,7 @@ public partial class Personas
             await Alertas.MostrarErrorGeneralAsync("Revisá los datos", "Completá nombre, documento y al menos un tipo.");
             return;
         }
+        if (!EsCliente()) edicion.LimiteCredito = null;
         var error = await Gestion.GuardarPersonaAsync(edicion);
         if (error is not null) { await Alertas.MostrarErrorGeneralAsync("No se pudo guardar la persona", error); return; }
         CancelarPersona();
@@ -47,8 +48,11 @@ public partial class Personas
     private void EditarPersona(PersonaDto persona) => edicion = new PersonaEdicionDto
     {
         Id_Personas = persona.Id_Personas, Nombre = persona.Nombre, Documento = persona.Documento,
-        Telefono = persona.Telefono, Id_Tipos_Personas = [.. persona.Id_Tipos_Personas]
+        Telefono = persona.Telefono, LimiteCredito = persona.LimiteCredito, Id_Tipos_Personas = [.. persona.Id_Tipos_Personas]
     };
+    private bool EsCliente() => tipos.Any(t => edicion.Id_Tipos_Personas.Contains(t.Id_Tipos_Personas) && t.Descripcion == "Cliente");
+    private static string TextoLimite(PersonaDto persona) =>
+        persona.Tipos.Contains("Cliente") && persona.LimiteCredito is > 0 ? FormatoGuaranies.Gs(persona.LimiteCredito.Value) : persona.Tipos.Contains("Cliente") ? "Sin crédito" : "";
     private void CancelarPersona() => edicion = new();
 
     private async Task CambiarEstado(PersonaDto persona)

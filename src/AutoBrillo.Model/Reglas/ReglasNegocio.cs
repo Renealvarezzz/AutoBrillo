@@ -62,6 +62,57 @@ public static class ReglasNegocio
 
     public const string IngresoCaja = "Ingreso";
     public const string EgresoCaja = "Egreso";
+    public const string CondicionContado = "Contado";
+    public const string CondicionCredito = "Crédito";
+    public const string VentaAnulada = "Anulada";
+
+    /// <summary>Vacío o cero: el cliente no tiene crédito habilitado.</summary>
+    public static bool CreditoHabilitado(decimal? limite) => limite is > 0;
+
+    /// <summary>El límite es un entero no negativo, o vacío cuando no hay crédito.</summary>
+    public static void ValidarLimiteCredito(decimal? limite)
+    {
+        if (limite is null) return;
+        if (limite < 0 || limite != decimal.Truncate(limite.Value))
+            throw new ReglaNegocioException("El límite de crédito debe ser un entero no negativo. Vacío significa que el cliente no tiene crédito.");
+    }
+
+    /// <summary>Deuda de las ventas a crédito no anuladas: total menos lo pagado.</summary>
+    public static decimal DeudaPendiente(IEnumerable<(string Condicion, string Estado, decimal Total, decimal Pagado)> ventas)
+    {
+        var deuda = 0m;
+        foreach (var venta in ventas)
+        {
+            if (venta.Condicion != CondicionCredito || venta.Estado == VentaAnulada) continue;
+            ValidarImporte(venta.Total, "El total de la venta");
+            ValidarImporte(venta.Pagado, "Lo pagado");
+            if (venta.Pagado > venta.Total) throw new ReglaNegocioException("Lo pagado no puede superar el total de la venta.");
+            deuda += venta.Total - venta.Pagado;
+        }
+
+        return deuda;
+    }
+
+    /// <summary>Límite menos la deuda pendiente. Sin crédito habilitado, el disponible es cero.</summary>
+    public static decimal CreditoDisponible(decimal? limite, decimal deudaPendiente)
+    {
+        ValidarLimiteCredito(limite);
+        ValidarImporte(deudaPendiente, "La deuda pendiente");
+        return CreditoHabilitado(limite) ? limite!.Value - deudaPendiente : 0m;
+    }
+
+    /// <summary>Una venta a crédito exige cliente activo y no puede superar el límite.</summary>
+    public static void ValidarVentaACredito(bool clienteActivoRegistrado, decimal? limite, decimal deudaPendiente, decimal totalVenta)
+    {
+        if (!clienteActivoRegistrado)
+            throw new ReglaNegocioException("Una venta a crédito exige un cliente registrado y activo.");
+        ValidarImporte(totalVenta, "El total de la venta");
+        var disponible = CreditoDisponible(limite, deudaPendiente);
+        if (!CreditoHabilitado(limite))
+            throw new ReglaNegocioException("El cliente no tiene crédito habilitado.");
+        if (deudaPendiente + totalVenta > limite)
+            throw new ReglaNegocioException($"La venta supera el crédito disponible: hay {TextoEntero(disponible)} y el total es {TextoEntero(totalVenta)}.");
+    }
 
     /// <summary>Saldo de caja: monto inicial más ingresos menos egresos.</summary>
     public static decimal CalcularSaldoCaja(decimal montoInicial, IEnumerable<(string Tipo, decimal Importe)> movimientos)

@@ -1,0 +1,109 @@
+@page "/cuentas-por-cobrar"
+@inherits PaginaSprintTres
+<PageTitle>Cuentas por cobrar | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">OPERACIONES</p>
+        <h1>Cuentas por cobrar</h1>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="filtro-cliente">Cliente</label>
+                <select id="filtro-cliente" @bind="idCliente">
+                    <option value="0">Todos</option>
+                    @foreach (var cliente in opciones)
+                    {
+                        <option value="@cliente.Id_Personas">@cliente.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="campo-abm">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="filtro-saldo" @bind="soloConSaldo" />
+                    <label class="form-check-label" for="filtro-saldo">Solo ventas con saldo</label>
+                </div>
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Consultar">Consultar</button>
+        </div>
+
+        <h2>Clientes</h2>
+        <TablaDatos Id="tabla-credito-clientes" Datos="clientes">
+            <thead><tr><th>Cliente</th><th>Límite</th><th>Deuda</th><th>Crédito disponible</th><th>Estado</th></tr></thead>
+            <tbody>
+                @foreach (var cliente in clientes)
+                {
+                    <tr>
+                        <td>@cliente.Nombre</td>
+                        <td data-order="@((cliente.LimiteCredito ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))">@TextoLimite(cliente.LimiteCredito)</td>
+                        <td data-order="@cliente.Deuda.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(cliente.Deuda)</td>
+                        <td data-order="@cliente.Disponible.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(cliente.Disponible)</td>
+                        <td>@(cliente.Activo ? "Activo" : "Desactivado")</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+
+        @if (idPago != 0)
+        {
+            <h2>Pago de la venta #@idPago</h2>
+            <div class="grilla-campos">
+                <div class="campo-abm">
+                    <label for="pago-medio">Medio de pago</label>
+                    <select id="pago-medio" @bind="medio"><option>Efectivo</option><option>Débito</option><option>Crédito</option></select>
+                </div>
+                <div class="campo-abm">
+                    <label for="pago-importe">Importe</label>
+                    <input id="pago-importe" type="number" min="1" step="1" @bind="importe" />
+                </div>
+            </div>
+            <div class="acciones-formulario">
+                <button type="button" class="btn btn-primary" @onclick="ConfirmarPago">Registrar pago</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelarPago">Cancelar</button>
+            </div>
+        }
+
+        <h2>Ventas a crédito</h2>
+        <TablaDatos Id="tabla-credito-ventas" Datos="ventas">
+            <thead><tr><th>Venta</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th class="acciones-tabla">Acciones</th></tr></thead>
+            <tbody>
+                @foreach (var venta in ventas)
+                {
+                    <tr>
+                        <td>#@venta.Id_Ventas</td>
+                        <td data-order="@venta.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(venta.Fecha)</td>
+                        <td>@venta.Cliente</td>
+                        <td data-order="@venta.Total.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(venta.Total)</td>
+                        <td data-order="@venta.Pagado.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(venta.Pagado)</td>
+                        <td data-order="@venta.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(venta.Saldo)</td>
+                        <td>@venta.Estado</td>
+                        <td class="acciones-tabla">
+                            @if (venta.Estado == "Registrada" && venta.Saldo > 0)
+                            {
+                                @if (puedePagar)
+                                {
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="btn btn-sm btn-outline-success" title="Registrar pago" aria-label="Registrar pago" @onclick="() => ElegirPago(venta)"><i class="bi bi-cash" aria-hidden="true"></i></button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span>El pago lo registra Caja</span>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

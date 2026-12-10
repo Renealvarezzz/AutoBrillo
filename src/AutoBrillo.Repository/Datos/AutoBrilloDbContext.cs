@@ -87,6 +87,7 @@ public partial class AutoBrilloDbContext(DbContextOptions<AutoBrilloDbContext> o
         persona.Property(x => x.Documento).HasColumnName("Documento").HasMaxLength(50).IsRequired();
         persona.Property(x => x.Telefono).HasColumnName("Telefono").HasMaxLength(30);
         persona.Property(x => x.Activo).HasColumnName("Activo").HasDefaultValue(true).IsRequired();
+        persona.Property(x => x.LimiteCredito).HasColumnName("LimiteCredito").HasPrecision(18, 0);
         persona.HasIndex(x => x.Documento).IsUnique();
         persona.HasMany(x => x.Tipos)
             .WithMany(x => x.Personas)

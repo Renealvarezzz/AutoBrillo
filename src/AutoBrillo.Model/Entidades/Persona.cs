@@ -8,5 +8,9 @@ public class Persona
     public string Documento { get; set; } = string.Empty;
     public string? Telefono { get; set; }
     public bool Activo { get; set; } = true;
+
+    /// <summary>Límite en guaraníes enteros. Vacío o cero: el cliente no tiene crédito.</summary>
+    public decimal? LimiteCredito { get; set; }
+
     public List<TipoPersona> Tipos { get; set; } = [];
 }

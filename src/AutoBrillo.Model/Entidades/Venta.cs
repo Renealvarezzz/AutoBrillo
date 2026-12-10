@@ -5,6 +5,10 @@ public class Venta : IOperacionAnulable
     public int Id_Ventas { get; set; }
     public int? Id_Lavados { get; set; }
     public Lavado? Lavado { get; set; }
+
+    /// <summary>Cliente de una venta a crédito. Las ventas al contado y las anteriores quedan sin cliente.</summary>
+    public int? Id_Personas { get; set; }
+    public Persona? Cliente { get; set; }
     public DateTime Fecha { get; set; }
     public string Condicion { get; set; } = "Contado";
     public decimal Total { get; set; }

@@ -65,7 +65,7 @@ public class Pbi013CajaTests
     }
 
     [Fact]
-    public async Task El_cobro_al_contado_entra_en_la_caja_con_su_medio_y_el_credito_no()
+    public async Task El_cobro_al_contado_y_el_pago_a_credito_entran_en_la_caja()
     {
         await using var ambito = await Ambito.CrearAsync();
         var lavado = await ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(new DateTime(2026, 5, 4, 9, 0, 0), 1), ambito.UsuarioId, CancellationToken.None);
@@ -87,12 +87,14 @@ public class Pbi013CajaTests
 
         var creditoLavado = await ambito.Sprint.RegistrarLavadoAsync(ambito.NuevoLavado(new DateTime(2026, 5, 4, 11, 0, 0), 2), ambito.UsuarioId, CancellationToken.None);
         var credito = await ambito.Sprint.RegistrarVentaAsync(ambito.NuevaVenta(creditoLavado.Id_Lavados, "Crédito"), ambito.UsuarioId, CancellationToken.None);
-        await ambito.Sprint.RegistrarCobroAsync(credito.Id_Ventas, "Efectivo", 5000m, ambito.UsuarioId, false, CancellationToken.None);
-        Assert.Equal(1, await ambito.Db.CajasMovimientos.CountAsync());
+        var sinPermiso = await Assert.ThrowsAsync<ReglaNegocioException>(() => ambito.Sprint.RegistrarCobroAsync(credito.Id_Ventas, "Efectivo", 5000m, ambito.UsuarioId, false, CancellationToken.None));
+        Assert.Contains("pago", sinPermiso.Message);
+        await ambito.Sprint.RegistrarCobroAsync(credito.Id_Ventas, "Efectivo", 5000m, ambito.UsuarioId, true, CancellationToken.None);
+        Assert.Equal(2, await ambito.Db.CajasMovimientos.CountAsync());
 
         var estado = await ambito.Sprint.ObtenerEstadoCajaAsync(CancellationToken.None);
-        Assert.Equal(60000m, estado.Saldo);
-        Assert.Equal(50000m, estado.SaldosPorMedio.Single(x => x.Medio == "Efectivo").Saldo);
+        Assert.Equal(65000m, estado.Saldo);
+        Assert.Equal(55000m, estado.SaldosPorMedio.Single(x => x.Medio == "Efectivo").Saldo);
         Assert.Equal(10000m, estado.SaldosPorMedio.Single(x => x.Medio == "Débito").Saldo);
     }
 
@@ -177,6 +179,7 @@ public class Pbi013CajaTests
         private int AdicionalId { get; set; }
         private int ShampooId { get; set; }
         private int FuncionarioId { get; set; }
+        private int ClienteId { get; set; }
 
         private Ambito(SqliteConnection conexion, AutoBrilloDbContext db)
         {
@@ -208,6 +211,7 @@ public class Pbi013CajaTests
         public Venta NuevaVenta(int idLavado, string condicion) => new()
         {
             Id_Lavados = idLavado,
+            Id_Personas = condicion == "Crédito" ? ClienteId : null,
             Condicion = condicion,
             Detalles =
             [
@@ -220,7 +224,7 @@ public class Pbi013CajaTests
         private async Task SembrarAsync()
         {
             var usuario = new Usuario { Nombre = "caja", Password = "x", Activo = true };
-            var cliente = new Persona { Nombre = "Ana", Documento = "1", Activo = true, Tipos = [new TipoPersona { Descripcion = "Cliente" }] };
+            var cliente = new Persona { Nombre = "Ana", Documento = "1", Activo = true, LimiteCredito = 500000m, Tipos = [new TipoPersona { Descripcion = "Cliente" }] };
             var funcionario = new Persona { Nombre = "Luis", Documento = "2", Activo = true, Tipos = [new TipoPersona { Descripcion = "Funcionario" }] };
             var servicio = new Producto { Descripcion = "Lavado completo", PrecioDeVenta = 40000, Activo = true, Tipos = [new TipoProducto { Descripcion = "Servicio" }] };
             var adicional = new Producto { Descripcion = "Cera", PrecioDeVenta = 10000, Activo = true, Tipos = [new TipoProducto { Descripcion = "Adicional" }] };
@@ -241,6 +245,7 @@ public class Pbi013CajaTests
             });
             await Db.SaveChangesAsync();
             UsuarioId = usuario.Id_Usuarios;
+            ClienteId = cliente.Id_Personas;
             FuncionarioId = funcionario.Id_Personas;
             VehiculoId = vehiculo.Id_Vehiculos;
             ServicioId = servicio.Id_Productos;

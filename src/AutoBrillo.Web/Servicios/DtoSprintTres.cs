@@ -9,7 +9,7 @@ public class ParticipanteSprintDto { public int Id_Personas { get; set; } public
 public class ServicioLavadoSprintDto { public int Id_Productos { get; set; } public string Producto { get; set; } = ""; public decimal PrecioAplicado { get; set; } public bool EsAdicional { get; set; } }
 public class VentaSprintDto
 {
-    public int Id_Ventas { get; set; } public int? Id_Lavados { get; set; } public DateTime Fecha { get; set; } public string Condicion { get; set; } = ""; public string Usuario { get; set; } = "";
+    public int Id_Ventas { get; set; } public int? Id_Lavados { get; set; } public int? Id_Personas { get; set; } public string? Cliente { get; set; } public DateTime Fecha { get; set; } public string Condicion { get; set; } = ""; public string Usuario { get; set; } = "";
     public decimal Total { get; set; } public decimal Cobrado { get; set; } public string Estado { get; set; } = ""; public string? MotivoAnulacion { get; set; } public string? UsuarioAnulacion { get; set; }
     public List<LineaDto> Detalles { get; set; } = [];
 }
@@ -35,6 +35,31 @@ public class SaldoMedioDto { public string Medio { get; set; } = ""; public deci
 public class MovimientoCajaDto { public DateTime Fecha { get; set; } public string Tipo { get; set; } = ""; public string Concepto { get; set; } = ""; public decimal Importe { get; set; } public string MedioPago { get; set; } = ""; public string Usuario { get; set; } = ""; }
 public class CajaCerradaDto { public int Id_Cajas { get; set; } public decimal MontoInicial { get; set; } public decimal? SaldoCierre { get; set; } public DateTime FechaApertura { get; set; } public DateTime? FechaCierre { get; set; } public string UsuarioApertura { get; set; } = ""; public string? UsuarioCierre { get; set; } public List<MovimientoCajaDto> Movimientos { get; set; } = []; }
 public class AgendaDto { public DateTime Ahora { get; set; } public List<ReservaDto> Reservas { get; set; } = []; }
+public class CuentasPorCobrarDto
+{
+    public List<ClienteCreditoDto> Clientes { get; set; } = [];
+    public List<VentaCreditoDto> Ventas { get; set; } = [];
+}
+public class ClienteCreditoDto
+{
+    public int Id_Personas { get; set; }
+    public string Nombre { get; set; } = "";
+    public bool Activo { get; set; }
+    public decimal? LimiteCredito { get; set; }
+    public decimal Deuda { get; set; }
+    public decimal Disponible { get; set; }
+}
+public class VentaCreditoDto
+{
+    public int Id_Ventas { get; set; }
+    public int Id_Personas { get; set; }
+    public string Cliente { get; set; } = "";
+    public DateTime Fecha { get; set; }
+    public decimal Total { get; set; }
+    public decimal Pagado { get; set; }
+    public decimal Saldo { get; set; }
+    public string Estado { get; set; } = "";
+}
 public class ReservaDto
 {
     public int Id_Reservas { get; set; } public int Id_Personas { get; set; } public string Cliente { get; set; } = "";

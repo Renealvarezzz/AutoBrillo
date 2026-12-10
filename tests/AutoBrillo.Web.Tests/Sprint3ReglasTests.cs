@@ -112,8 +112,7 @@ public class Sprint3ReglasTests
     [Theory]
     [InlineData(nameof(OperacionesController.EditarLavado))]
     [InlineData(nameof(OperacionesController.FinalizarLavado))]
-    [InlineData(nameof(OperacionesController.Cobrar))]
-    public void Supervisor_y_caja_operan_lavados_ventas_y_cobros(string metodo)
+    public void Supervisor_y_caja_operan_lavados_y_ventas(string metodo)
     {
         var roles = typeof(OperacionesController).GetMethod(metodo)!.GetCustomAttribute<AuthorizeAttribute>()!.Roles;
         Assert.Equal(RolesAutoBrillo.Operacion, roles);

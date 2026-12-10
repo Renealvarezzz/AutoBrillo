@@ -28,7 +28,14 @@ public interface IRepositorioSprintTres
     Task<Reserva> RegistrarReservaAsync(Reserva reserva, int usuario, CancellationToken ct);
     Task<Reserva> ActualizarReservaAsync(int id, Reserva entrada, CancellationToken ct);
     Task<Reserva> MarcarReservaAtendidaAsync(int id, CancellationToken ct);
+    Task<EstadoCredito> ObtenerCuentasPorCobrarAsync(int? idPersona, bool soloConSaldo, CancellationToken ct);
+    Task RegistrarPagoCuentaAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct);
 }
+
+/// <summary>Cliente con límite, deuda y crédito disponible, y las ventas a crédito que lo componen.</summary>
+public sealed record ClienteCredito(int Id_Personas, string Nombre, bool Activo, decimal? LimiteCredito, decimal Deuda, decimal Disponible);
+public sealed record VentaCredito(int Id_Ventas, int Id_Personas, string Cliente, DateTime Fecha, decimal Total, decimal Pagado, decimal Saldo, string Estado);
+public sealed record EstadoCredito(List<ClienteCredito> Clientes, List<VentaCredito> Ventas);
 
 /// <summary>Agenda de un día, con la hora del servidor y el lavado vinculado si existe.</summary>
 public sealed record ReservaListada(Reserva Reserva, int? Id_Lavados);
@@ -194,7 +201,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await tx.CommitAsync(ct);
     }
 
-    public Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct) => db.Ventas.AsNoTracking().Include(x => x.Usuario).Include(x => x.UsuarioAnulacion).Include(x => x.Lavado).Include(x => x.Detalles).ThenInclude(x => x.Producto).Include(x => x.Cobros).OrderByDescending(x => x.Fecha).ToListAsync(ct);
+    public Task<List<Venta>> ObtenerVentasAsync(CancellationToken ct) => db.Ventas.AsNoTracking().Include(x => x.Usuario).Include(x => x.UsuarioAnulacion).Include(x => x.Cliente).Include(x => x.Lavado).Include(x => x.Detalles).ThenInclude(x => x.Producto).Include(x => x.Cobros).OrderByDescending(x => x.Fecha).ToListAsync(ct);
 
     public async Task<Venta> RegistrarVentaAsync(Venta venta, int usuario, CancellationToken ct)
     {
@@ -228,6 +235,11 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
                 subtotalesComision.Add(d.Subtotal);
         }
         venta.Fecha = ServicioOperativo.Ahora(); venta.Estado = "Registrada"; venta.Id_Usuarios = usuario; venta.Total = venta.Detalles.Sum(x => x.Subtotal);
+        if (venta.Id_Personas is 0) venta.Id_Personas = null;
+        if (venta.Condicion == ReglasNegocio.CondicionCredito)
+            await ValidarCreditoDeVentaAsync(venta, ct);
+        else
+            venta.Id_Personas = null;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
@@ -256,37 +268,90 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         if (importe <= 0 || importe != decimal.Truncate(importe)) throw new ReglaNegocioException("El importe del cobro debe ser un entero mayor a cero.");
         var venta = await db.Ventas.Include(x => x.Cobros).FirstOrDefaultAsync(x => x.Id_Ventas == id && x.Estado == "Registrada", ct) ?? throw new ReglaNegocioException("Venta no encontrada o anulada.");
         if (importe + venta.Cobros.Sum(x => x.Importe) > venta.Total) throw new ReglaNegocioException("El cobro supera el saldo de la venta.");
-        var esContado = venta.Condicion == "Contado";
-        if (esContado && !operaCaja) throw new ReglaNegocioException("Solo Administrador y Caja pueden cobrar una venta al contado.");
+        var esContado = venta.Condicion == ReglasNegocio.CondicionContado;
+        if (!operaCaja)
+            throw new ReglaNegocioException(esContado
+                ? "Solo Administrador y Caja pueden cobrar una venta al contado."
+                : "Solo Administrador y Caja pueden registrar un pago.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        Caja? caja = null;
-        if (esContado)
-        {
-            caja = await db.Cajas.FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
-                ?? throw new ReglaNegocioException("No hay una caja abierta. Abrí la caja antes de cobrar al contado.");
-        }
+        var caja = await db.Cajas.FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
+            ?? throw new ReglaNegocioException(esContado
+                ? "No hay una caja abierta. Abrí la caja antes de cobrar al contado."
+                : "No hay una caja abierta. Abrí la caja antes de registrar el pago.");
 
         var cobro = new Cobro { Id_Ventas = id, Fecha = ServicioOperativo.Ahora(), MedioPago = medio, Importe = importe, Id_Usuarios = usuario };
         db.Cobros.Add(cobro);
         await db.SaveChangesAsync(ct);
-        if (caja is not null)
+        db.CajasMovimientos.Add(new CajaMovimiento
         {
-            db.CajasMovimientos.Add(new CajaMovimiento
-            {
-                Id_Cajas = caja.Id_Cajas,
-                Fecha = cobro.Fecha,
-                Tipo = ReglasNegocio.IngresoCaja,
-                Concepto = $"Cobro de la venta #{id}",
-                Importe = importe,
-                MedioPago = medio,
-                Id_Usuarios = usuario,
-                Id_Cobros = cobro.Id_Cobros,
-                Id_Ventas = id
-            });
-            await db.SaveChangesAsync(ct);
-        }
-
+            Id_Cajas = caja.Id_Cajas,
+            Fecha = cobro.Fecha,
+            Tipo = ReglasNegocio.IngresoCaja,
+            Concepto = esContado ? $"Cobro de la venta #{id}" : $"Pago de la venta #{id}",
+            Importe = importe,
+            MedioPago = medio,
+            Id_Usuarios = usuario,
+            Id_Cobros = cobro.Id_Cobros,
+            Id_Ventas = id
+        });
+        await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+    }
+
+    public async Task RegistrarPagoCuentaAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct)
+    {
+        var venta = await db.Ventas.AsNoTracking().FirstOrDefaultAsync(x => x.Id_Ventas == id, ct)
+            ?? throw new ReglaNegocioException("Venta no encontrada o anulada.");
+        if (venta.Estado != "Registrada") throw new ReglaNegocioException("Venta no encontrada o anulada.");
+        if (venta.Condicion != ReglasNegocio.CondicionCredito) throw new ReglaNegocioException("Esa venta no es a crédito.");
+        await RegistrarCobroAsync(id, medio, importe, usuario, true, ct);
+    }
+
+    public async Task<EstadoCredito> ObtenerCuentasPorCobrarAsync(int? idPersona, bool soloConSaldo, CancellationToken ct)
+    {
+        var clientes = await db.Personas.AsNoTracking().Include(p => p.Tipos)
+            .Where(p => p.Tipos.Any(t => t.Descripcion == "Cliente"))
+            .Where(p => idPersona == null || p.Id_Personas == idPersona)
+            .OrderBy(p => p.Nombre)
+            .ToListAsync(ct);
+        var ids = clientes.Select(c => c.Id_Personas).ToList();
+        var ventas = await db.Ventas.AsNoTracking().Include(v => v.Cobros).Include(v => v.Cliente)
+            .Where(v => v.Condicion == ReglasNegocio.CondicionCredito && v.Id_Personas != null && ids.Contains(v.Id_Personas.Value))
+            .OrderByDescending(v => v.Fecha)
+            .ToListAsync(ct);
+        var deudaPorCliente = ventas.Where(v => v.Estado != ReglasNegocio.VentaAnulada)
+            .GroupBy(v => v.Id_Personas!.Value)
+            .ToDictionary(g => g.Key, g => ReglasNegocio.DeudaPendiente(g.Select(v => (v.Condicion, v.Estado, v.Total, v.Cobros.Sum(c => c.Importe)))));
+        var listaClientes = clientes.Select(c =>
+        {
+            var deuda = deudaPorCliente.GetValueOrDefault(c.Id_Personas);
+            return new ClienteCredito(c.Id_Personas, c.Nombre, c.Activo, c.LimiteCredito, deuda, ReglasNegocio.CreditoDisponible(c.LimiteCredito, deuda));
+        }).ToList();
+        var listaVentas = ventas.Select(v =>
+        {
+            var pagado = v.Cobros.Sum(c => c.Importe);
+            var saldo = v.Estado == ReglasNegocio.VentaAnulada ? 0m : v.Total - pagado;
+            return new VentaCredito(v.Id_Ventas, v.Id_Personas!.Value, v.Cliente?.Nombre ?? "", v.Fecha, v.Total, pagado, saldo, v.Estado);
+        }).Where(v => !soloConSaldo || v.Saldo > 0).ToList();
+        return new EstadoCredito(listaClientes, listaVentas);
+    }
+
+    private async Task ValidarCreditoDeVentaAsync(Venta venta, CancellationToken ct)
+    {
+        if (venta.Id_Personas is not int idCliente)
+            throw new ReglaNegocioException("Una venta a crédito exige un cliente registrado y activo.");
+        var cliente = await db.Personas.Include(p => p.Tipos).FirstOrDefaultAsync(p => p.Id_Personas == idCliente, ct);
+        var activo = cliente is { Activo: true } && cliente.Tipos.Any(t => t.Descripcion == "Cliente");
+        var deuda = activo ? await DeudaPendienteClienteAsync(idCliente, ct) : 0m;
+        ReglasNegocio.ValidarVentaACredito(activo, cliente?.LimiteCredito, deuda, venta.Total);
+    }
+
+    private async Task<decimal> DeudaPendienteClienteAsync(int idPersona, CancellationToken ct)
+    {
+        var ventas = await db.Ventas.AsNoTracking().Include(v => v.Cobros)
+            .Where(v => v.Id_Personas == idPersona && v.Condicion == ReglasNegocio.CondicionCredito && v.Estado != ReglasNegocio.VentaAnulada)
+            .ToListAsync(ct);
+        return ReglasNegocio.DeudaPendiente(ventas.Select(v => (v.Condicion, v.Estado, v.Total, v.Cobros.Sum(c => c.Importe))));
     }
 
     public async Task AnularVentaAsync(int id, string motivo, int usuario, CancellationToken ct)

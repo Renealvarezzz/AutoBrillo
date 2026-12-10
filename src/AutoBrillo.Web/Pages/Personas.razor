@@ -46,6 +46,14 @@
             </div>
             <small>Podés seleccionar uno o varios tipos.</small>
         </div>
+        @if (EsCliente())
+        {
+            <div class="campo-abm">
+                <label for="persona-limite">Límite de crédito</label>
+                <input id="persona-limite" type="number" min="0" step="1" @bind="edicion.LimiteCredito" />
+                <small>Vacío o cero: el cliente no tiene crédito. Solo el Administrador puede cambiarlo.</small>
+            </div>
+        }
 
         <div class="acciones-formulario">
             <button type="button" class="btn btn-primary" @onclick="GuardarPersona">@(edicion.Id_Personas == 0 ? "Agregar persona" : "Guardar cambios")</button>
@@ -56,7 +64,7 @@
         </div>
 
         <TablaDatos Id="tabla-personas" Datos="personas">
-                <thead><tr><th>Id</th><th>Nombre</th><th>Documento</th><th>Teléfono</th><th>Tipos</th><th>Estado</th><th class="acciones-tabla">Acciones</th></tr></thead>
+                <thead><tr><th>Id</th><th>Nombre</th><th>Documento</th><th>Teléfono</th><th>Tipos</th><th>Límite de crédito</th><th>Estado</th><th class="acciones-tabla">Acciones</th></tr></thead>
                 <tbody>
                     @foreach (var persona in personas)
                     {
@@ -66,6 +74,7 @@
                             <td>@persona.Documento</td>
                             <td>@persona.Telefono</td>
                             <td>@string.Join(", ", persona.Tipos)</td>
+                            <td>@TextoLimite(persona)</td>
                             <td>@(persona.Activo ? "Activo" : "Desactivado")</td>
                             <td class="acciones-tabla">
                                 <div class="btn-group btn-group-sm" role="group">
