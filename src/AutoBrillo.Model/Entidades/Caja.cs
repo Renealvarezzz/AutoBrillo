@@ -30,4 +30,12 @@ public class CajaMovimiento
     public Usuario? Usuario { get; set; }
     public int? Id_Cobros { get; set; }
     public int? Id_Ventas { get; set; }
+    public string Estado { get; set; } = "Vigente";
+    public DateTime? FechaAnulacion { get; set; }
+    public int? Id_Usuarios_Anulacion { get; set; }
+    public Usuario? UsuarioAnulacion { get; set; }
+    public string? MotivoAnulacion { get; set; }
+
+    /// <summary>Lo cargó una persona en la caja. Un cobro o una compensación no se anulan por acá.</summary>
+    public bool Manual => Id_Cobros is null && Id_Ventas is null;
 }

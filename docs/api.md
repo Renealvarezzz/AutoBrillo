@@ -370,14 +370,18 @@ El solape del mismo sector se rechaza en la aplicación, dentro de una transacci
 
 Solo una caja puede estar abierta. Se abre con un monto inicial (entero, cero o más), y se guardan el usuario y la fecha del servidor. Cerrar guarda el saldo, el usuario y la fecha. Una caja cerrada no acepta movimientos.
 
-Saldo = monto inicial + ingresos − egresos. El monto inicial cuenta como efectivo. Cada movimiento guarda el medio (`Efectivo`, `Débito` o `Crédito`) y el saldo se muestra desglosado.
+Saldo = monto inicial + ingresos − egresos. El monto inicial cuenta como efectivo. Cada movimiento guarda el medio (`Efectivo`, `Débito` o `Crédito`) y el saldo se muestra desglosado. Un movimiento anulado no entra en esa cuenta.
+
+El `Administrador` anula un movimiento manual mientras su caja está abierta. Queda `Anulado`, con usuario, fecha y motivo, y no se borra. Un cobro o una compensación no se anulan por esta vía. Una caja cerrada no acepta la anulación.
 
 | Método | Ruta | Acción |
 |---|---|---|
 | `GET` | `/api/caja` | Caja abierta, movimientos, saldo por medio y cajas cerradas. |
 | `POST` | `/api/caja/abrir` | Body `{ "montoInicial": 100000 }`. |
 | `POST` | `/api/caja/movimientos` | Ingreso o egreso manual. |
+| `POST` | `/api/caja/movimientos/{id}/anular` | Solo `Administrador`. Body `{ "motivo": "..." }`. |
 | `POST` | `/api/caja/cerrar` | Cierra la caja abierta. |
+| `GET` | `/api/cancelaciones` | Solo `Administrador`. Anulaciones de compras, ventas, lavados y movimientos de caja. Filtros `desde`, `hasta` y `tipo` (`Compra`, `Venta`, `Lavado`, `Movimiento de caja`). |
 
 ```json
 { "tipo": "Egreso", "concepto": "Pago de delivery", "importe": 20000, "medioPago": "Efectivo" }

@@ -167,7 +167,11 @@ public partial class AutoBrilloDbContext
         movimientoCaja.Property(x => x.Concepto).HasMaxLength(250);
         movimientoCaja.Property(x => x.Importe).HasPrecision(18, 0);
         movimientoCaja.Property(x => x.MedioPago).HasMaxLength(20);
+        movimientoCaja.Ignore(x => x.Manual);
+        movimientoCaja.Property(x => x.Estado).HasMaxLength(20).HasDefaultValue("Vigente");
+        movimientoCaja.Property(x => x.MotivoAnulacion).HasMaxLength(250);
         movimientoCaja.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
+        movimientoCaja.HasOne(x => x.UsuarioAnulacion).WithMany().HasForeignKey(x => x.Id_Usuarios_Anulacion).OnDelete(DeleteBehavior.Restrict);
 
         var reserva = modelBuilder.Entity<Reserva>();
         reserva.ToTable("reservas").HasKey(x => x.Id_Reservas);

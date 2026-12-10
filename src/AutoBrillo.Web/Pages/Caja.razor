@@ -68,7 +68,7 @@ else
             </div>
             <h2>Movimientos</h2>
             <TablaDatos Id="tabla-movimientos-caja" Datos="abierta.Movimientos">
-                <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Medio</th><th>Importe</th><th>Usuario</th></tr></thead>
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Medio</th><th>Importe</th><th>Usuario</th><th>Estado</th>@if (esAdministrador) { <th class="acciones-tabla">Acciones</th> }</tr></thead>
                 <tbody>
                     @foreach (var movimiento in abierta.Movimientos)
                     {
@@ -79,6 +79,18 @@ else
                             <td>@movimiento.MedioPago</td>
                             <td data-order="@movimiento.Importe.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Gs(movimiento.Importe)</td>
                             <td>@movimiento.Usuario</td>
+                            <td>@TextoEstado(movimiento)</td>
+                            @if (esAdministrador)
+                            {
+                                <td class="acciones-tabla">
+                                    @if (movimiento.Manual && movimiento.Estado != "Anulado")
+                                    {
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-sm btn-outline-danger" title="Anular" aria-label="Anular movimiento" @onclick="() => Anular(movimiento)"><i class="bi bi-x-circle" aria-hidden="true"></i></button>
+                                        </div>
+                                    }
+                                </td>
+                            }
                         </tr>
                     }
                 </tbody>

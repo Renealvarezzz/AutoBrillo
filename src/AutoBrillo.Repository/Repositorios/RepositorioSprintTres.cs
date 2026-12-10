@@ -30,7 +30,12 @@ public interface IRepositorioSprintTres
     Task<Reserva> MarcarReservaAtendidaAsync(int id, CancellationToken ct);
     Task<EstadoCredito> ObtenerCuentasPorCobrarAsync(int? idPersona, bool soloConSaldo, CancellationToken ct);
     Task RegistrarPagoCuentaAsync(int id, string medio, decimal importe, int usuario, CancellationToken ct);
+    Task AnularMovimientoCajaAsync(int id, string motivo, int usuario, CancellationToken ct);
+    Task<List<AnulacionListada>> ObtenerAnulacionesAsync(DateTime? desde, DateTime? hasta, string? tipo, CancellationToken ct);
 }
+
+/// <summary>Anulación de una compra, venta, lavado o movimiento manual de caja.</summary>
+public sealed record AnulacionListada(string Tipo, string Referencia, DateTime Fecha, string Usuario, string Motivo);
 
 /// <summary>Cliente con límite, deuda y crédito disponible, y las ventas a crédito que lo componen.</summary>
 public sealed record ClienteCredito(int Id_Personas, string Nombre, bool Activo, decimal? LimiteCredito, decimal Deuda, decimal Disponible);
@@ -421,18 +426,21 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         var abierta = await db.Cajas.AsNoTracking()
             .Include(x => x.UsuarioApertura)
             .Include(x => x.Movimientos).ThenInclude(x => x.Usuario)
+            .Include(x => x.Movimientos).ThenInclude(x => x.UsuarioAnulacion)
             .FirstOrDefaultAsync(x => x.Estado == "Abierta", ct);
         var cerradas = await db.Cajas.AsNoTracking()
             .Include(x => x.UsuarioApertura)
             .Include(x => x.UsuarioCierre)
             .Include(x => x.Movimientos).ThenInclude(x => x.Usuario)
+            .Include(x => x.Movimientos).ThenInclude(x => x.UsuarioAnulacion)
             .Where(x => x.Estado == "Cerrada")
             .OrderByDescending(x => x.FechaCierre)
             .Take(30)
             .ToListAsync(ct);
         if (abierta is null) return new EstadoCaja(null, 0, ReglasNegocio.CalcularSaldoPorMedio(0, []), cerradas);
-        var pares = abierta.Movimientos.Select(m => (m.Tipo, m.Importe));
-        var medios = abierta.Movimientos.Select(m => (m.Tipo, m.MedioPago, m.Importe));
+        var vigentes = Vigentes(abierta.Movimientos);
+        var pares = vigentes.Select(m => (m.Tipo, m.Importe));
+        var medios = vigentes.Select(m => (m.Tipo, m.MedioPago, m.Importe));
         return new EstadoCaja(abierta, ReglasNegocio.CalcularSaldoCaja(abierta.MontoInicial, pares), ReglasNegocio.CalcularSaldoPorMedio(abierta.MontoInicial, medios), cerradas);
     }
 
@@ -490,7 +498,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var caja = await db.Cajas.Include(x => x.Movimientos).FirstOrDefaultAsync(x => x.Estado == "Abierta", ct)
             ?? throw new ReglaNegocioException("No hay una caja abierta.");
-        caja.SaldoCierre = ReglasNegocio.CalcularSaldoCaja(caja.MontoInicial, caja.Movimientos.Select(m => (m.Tipo, m.Importe)));
+        caja.SaldoCierre = ReglasNegocio.CalcularSaldoCaja(caja.MontoInicial, Vigentes(caja.Movimientos).Select(m => (m.Tipo, m.Importe)));
         caja.FechaCierre = ServicioOperativo.Ahora();
         caja.Id_Usuarios_Cierre = usuario;
         caja.Estado = "Cerrada";
@@ -536,7 +544,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
 
     private async Task AsegurarSaldoMedioAsync(Caja caja, string medio, decimal importe, CancellationToken ct)
     {
-        var movimientos = await db.CajasMovimientos.Where(m => m.Id_Cajas == caja.Id_Cajas).ToListAsync(ct);
+        var movimientos = await db.CajasMovimientos.Where(m => m.Id_Cajas == caja.Id_Cajas && m.Estado != ReglasNegocio.MovimientoAnulado).ToListAsync(ct);
         var saldos = ReglasNegocio.CalcularSaldoPorMedio(caja.MontoInicial, movimientos.Select(m => (m.Tipo, m.MedioPago, m.Importe)));
         var disponible = saldos.Single(x => x.Medio == medio).Saldo;
         if (importe > disponible)
@@ -569,6 +577,71 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
             });
         }
     }
+
+    public async Task AnularMovimientoCajaAsync(int id, string motivo, int usuario, CancellationToken ct)
+    {
+        var texto = ServicioOperativo.ValidarMotivo(motivo);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var movimiento = await db.CajasMovimientos.FirstOrDefaultAsync(m => m.Id_Cajas_Movimientos == id, ct)
+            ?? throw new ReglaNegocioException("Movimiento de caja no encontrado.");
+        if (!movimiento.Manual) throw new ReglaNegocioException("Solo se pueden anular movimientos manuales de caja.");
+        if (movimiento.Estado == ReglasNegocio.MovimientoAnulado) throw new ReglaNegocioException("El movimiento ya estaba anulado.");
+        var caja = await db.Cajas.FirstAsync(c => c.Id_Cajas == movimiento.Id_Cajas, ct);
+        if (caja.Estado != "Abierta") throw new ReglaNegocioException("Solo se anula un movimiento mientras su caja está abierta.");
+        movimiento.Estado = ReglasNegocio.MovimientoAnulado;
+        movimiento.FechaAnulacion = ServicioOperativo.Ahora();
+        movimiento.Id_Usuarios_Anulacion = usuario;
+        movimiento.MotivoAnulacion = texto;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    public async Task<List<AnulacionListada>> ObtenerAnulacionesAsync(DateTime? desde, DateTime? hasta, string? tipo, CancellationToken ct)
+    {
+        var diaDesde = Dia(desde);
+        var diaHasta = Dia(hasta);
+        if (diaDesde is not null && diaHasta is not null && diaHasta < diaDesde)
+            throw new ReglaNegocioException("La fecha hasta no puede ser anterior a la fecha desde.");
+        var fin = diaHasta?.AddDays(1);
+        var pedido = string.IsNullOrWhiteSpace(tipo) ? null : tipo.Trim();
+        if (pedido is not null && pedido is not ("Compra" or "Venta" or "Lavado" or "Movimiento de caja"))
+            throw new ReglaNegocioException("El tipo de anulación no es válido.");
+
+        var lista = new List<AnulacionListada>();
+        if (pedido is null or "Compra")
+        {
+            var compras = db.Compras.AsNoTracking().Include(c => c.UsuarioAnulacion).Where(c => c.Estado == "Anulada" && c.FechaAnulacion != null);
+            if (diaDesde is not null) compras = compras.Where(c => c.FechaAnulacion >= diaDesde);
+            if (fin is not null) compras = compras.Where(c => c.FechaAnulacion < fin);
+            lista.AddRange((await compras.ToListAsync(ct)).Select(c => new AnulacionListada("Compra", $"Compra #{c.Id_Compras}", c.FechaAnulacion!.Value, c.UsuarioAnulacion?.Nombre ?? "", c.MotivoAnulacion ?? "")));
+        }
+        if (pedido is null or "Venta")
+        {
+            var ventas = db.Ventas.AsNoTracking().Include(v => v.UsuarioAnulacion).Where(v => v.Estado == "Anulada" && v.FechaAnulacion != null);
+            if (diaDesde is not null) ventas = ventas.Where(v => v.FechaAnulacion >= diaDesde);
+            if (fin is not null) ventas = ventas.Where(v => v.FechaAnulacion < fin);
+            lista.AddRange((await ventas.ToListAsync(ct)).Select(v => new AnulacionListada("Venta", $"Venta #{v.Id_Ventas}", v.FechaAnulacion!.Value, v.UsuarioAnulacion?.Nombre ?? "", v.MotivoAnulacion ?? "")));
+        }
+        if (pedido is null or "Lavado")
+        {
+            var lavados = db.Lavados.AsNoTracking().Include(l => l.UsuarioAnulacion).Where(l => l.Estado == "Cancelado" && l.FechaAnulacion != null);
+            if (diaDesde is not null) lavados = lavados.Where(l => l.FechaAnulacion >= diaDesde);
+            if (fin is not null) lavados = lavados.Where(l => l.FechaAnulacion < fin);
+            lista.AddRange((await lavados.ToListAsync(ct)).Select(l => new AnulacionListada("Lavado", $"Lavado #{l.Id_Lavados}", l.FechaAnulacion!.Value, l.UsuarioAnulacion?.Nombre ?? "", l.MotivoAnulacion ?? "")));
+        }
+        if (pedido is null or "Movimiento de caja")
+        {
+            var movimientos = db.CajasMovimientos.AsNoTracking().Include(m => m.UsuarioAnulacion).Where(m => m.Estado == ReglasNegocio.MovimientoAnulado && m.FechaAnulacion != null);
+            if (diaDesde is not null) movimientos = movimientos.Where(m => m.FechaAnulacion >= diaDesde);
+            if (fin is not null) movimientos = movimientos.Where(m => m.FechaAnulacion < fin);
+            lista.AddRange((await movimientos.ToListAsync(ct)).Select(m => new AnulacionListada("Movimiento de caja", $"Movimiento #{m.Id_Cajas_Movimientos}", m.FechaAnulacion!.Value, m.UsuarioAnulacion?.Nombre ?? "", m.MotivoAnulacion ?? "")));
+        }
+
+        return lista.OrderByDescending(x => x.Fecha).ThenBy(x => x.Tipo).ToList();
+    }
+
+    private static IEnumerable<CajaMovimiento> Vigentes(IEnumerable<CajaMovimiento> movimientos) =>
+        movimientos.Where(m => m.Estado != ReglasNegocio.MovimientoAnulado);
 
     private static string ValidarMovimiento(string tipo, string? concepto, decimal importe, string medio)
     {

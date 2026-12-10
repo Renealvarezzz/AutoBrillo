@@ -149,7 +149,7 @@ Al cargar un precio distinto, la fila anterior pasa a `Vigente = false` y se ins
 
 `ventas` puede apuntar a un lavado y, si es a crédito, a un cliente (`Id_Personas`). Tiene condición, total, estado y anulación. El índice `ux_ventas_lavado_activa` deja una sola venta no anulada por lavado. `ventas_detalle` son las líneas. `cobros` registra medio de pago, importe y usuario. Todo cobro, al contado o de una cuenta por cobrar, genera un ingreso en la caja abierta. `personas.LimiteCredito` es el límite en guaraníes enteros; vacío o cero significa sin crédito.
 
-`cajas` es el turno: monto inicial, usuario y fecha de apertura, y al cerrar el saldo, el usuario y la fecha. `cajas_movimientos` guarda ingresos y egresos con concepto, importe, medio de pago, usuario y fecha. El índice `ux_cajas_abierta` deja una sola caja en estado `Abierta`.
+`cajas` es el turno: monto inicial, usuario y fecha de apertura, y al cerrar el saldo, el usuario y la fecha. `cajas_movimientos` guarda ingresos y egresos con concepto, importe, medio de pago, usuario y fecha. Un movimiento manual puede quedar `Anulado`, con usuario, fecha y motivo; no se borra y no entra al saldo. El índice `ux_cajas_abierta` deja una sola caja en estado `Abierta`.
 
 `configuracion_comision` guarda el porcentaje global. `comisiones` reparte ese porcentaje entre los participantes de la venta. Cambiar el porcentaje afecta a las ventas nuevas.
 
@@ -182,6 +182,7 @@ Los archivos de `supabase/migrations` se ejecutan en el SQL Editor de Supabase, 
 23. `20261209150000_crear_faltantes_stock.sql` — faltantes pendientes al terminar un lavado sin stock suficiente.
 24. `20261209150100_redondear_comisiones_guaranies.sql` — deja las comisiones existentes en guaraníes enteros.
 25. `20261210180000_limite_credito_y_cliente_en_venta.sql` — `personas.LimiteCredito` y `ventas.Id_Personas`.
+26. `20261210180100_anular_movimientos_caja.sql` — anulación de un movimiento manual de caja, sin borrarlo.
 
 `supabase/scripts/opcional_reconciliar_stock.sql` no es una migración. Es un script aparte para reconciliar stock si hiciera falta; no forma parte del orden anterior.
 

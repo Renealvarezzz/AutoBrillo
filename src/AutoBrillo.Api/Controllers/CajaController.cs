@@ -32,6 +32,13 @@ public class CajaController(IRepositorioSprintTres repo) : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("movimientos/{id:int}/anular"), Authorize(Roles = RolesAutoBrillo.Administrador)]
+    public async Task<IActionResult> AnularMovimiento(int id, AnulacionRequest r, CancellationToken ct)
+    {
+        await repo.AnularMovimientoCajaAsync(id, r.Motivo ?? "", User.IdUsuario(), ct);
+        return NoContent();
+    }
+
     [HttpPost("cerrar")]
     public async Task<IActionResult> Cerrar(CancellationToken ct)
     {
@@ -49,7 +56,7 @@ public class CajaController(IRepositorioSprintTres repo) : ControllerBase
             caja.UsuarioApertura?.Nombre ?? "",
             estado.Saldo,
             estado.SaldosPorMedio.Select(x => new SaldoMedioResponse(x.Medio, x.Saldo)).ToList(),
-            caja.Movimientos.OrderByDescending(x => x.Fecha).Select(x => new MovimientoCajaResponse(x.Fecha, x.Tipo, x.Concepto, x.Importe, x.MedioPago, x.Usuario?.Nombre ?? "")).ToList());
+            caja.Movimientos.OrderByDescending(x => x.Fecha).Select(ConvertirMovimiento).ToList());
     }
 
     private static CajaCerradaResponse ConvertirCerrada(Caja caja) => new(
@@ -60,5 +67,18 @@ public class CajaController(IRepositorioSprintTres repo) : ControllerBase
         caja.FechaCierre,
         caja.UsuarioApertura?.Nombre ?? "",
         caja.UsuarioCierre?.Nombre,
-        caja.Movimientos.OrderBy(x => x.Fecha).Select(x => new MovimientoCajaResponse(x.Fecha, x.Tipo, x.Concepto, x.Importe, x.MedioPago, x.Usuario?.Nombre ?? "")).ToList());
+        caja.Movimientos.OrderBy(x => x.Fecha).Select(ConvertirMovimiento).ToList());
+
+    private static MovimientoCajaResponse ConvertirMovimiento(CajaMovimiento movimiento) => new(
+        movimiento.Fecha,
+        movimiento.Tipo,
+        movimiento.Concepto,
+        movimiento.Importe,
+        movimiento.MedioPago,
+        movimiento.Usuario?.Nombre ?? "",
+        movimiento.Id_Cajas_Movimientos,
+        movimiento.Estado,
+        movimiento.Manual,
+        movimiento.MotivoAnulacion,
+        movimiento.UsuarioAnulacion?.Nombre);
 }

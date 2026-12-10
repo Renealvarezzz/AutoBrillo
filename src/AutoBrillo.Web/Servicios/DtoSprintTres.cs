@@ -32,7 +32,28 @@ public class CajaAbiertaDto
     public decimal Saldo { get; set; } public List<SaldoMedioDto> Saldos { get; set; } = []; public List<MovimientoCajaDto> Movimientos { get; set; } = [];
 }
 public class SaldoMedioDto { public string Medio { get; set; } = ""; public decimal Saldo { get; set; } }
-public class MovimientoCajaDto { public DateTime Fecha { get; set; } public string Tipo { get; set; } = ""; public string Concepto { get; set; } = ""; public decimal Importe { get; set; } public string MedioPago { get; set; } = ""; public string Usuario { get; set; } = ""; }
+public class MovimientoCajaDto
+{
+    public DateTime Fecha { get; set; }
+    public string Tipo { get; set; } = "";
+    public string Concepto { get; set; } = "";
+    public decimal Importe { get; set; }
+    public string MedioPago { get; set; } = "";
+    public string Usuario { get; set; } = "";
+    public int Id_Cajas_Movimientos { get; set; }
+    public string Estado { get; set; } = "Vigente";
+    public bool Manual { get; set; }
+    public string? MotivoAnulacion { get; set; }
+    public string? UsuarioAnulacion { get; set; }
+}
+public class AnulacionDto
+{
+    public string Tipo { get; set; } = "";
+    public string Referencia { get; set; } = "";
+    public DateTime Fecha { get; set; }
+    public string Usuario { get; set; } = "";
+    public string Motivo { get; set; } = "";
+}
 public class CajaCerradaDto { public int Id_Cajas { get; set; } public decimal MontoInicial { get; set; } public decimal? SaldoCierre { get; set; } public DateTime FechaApertura { get; set; } public DateTime? FechaCierre { get; set; } public string UsuarioApertura { get; set; } = ""; public string? UsuarioCierre { get; set; } public List<MovimientoCajaDto> Movimientos { get; set; } = []; }
 public class AgendaDto { public DateTime Ahora { get; set; } public List<ReservaDto> Reservas { get; set; } = []; }
 public class CuentasPorCobrarDto

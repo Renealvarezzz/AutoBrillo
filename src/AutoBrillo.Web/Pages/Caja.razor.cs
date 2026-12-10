@@ -55,4 +55,17 @@ public partial class Caja
         if (await HuboErrorAsync("No se pudo cerrar la caja", await Operaciones.PostAsync("api/caja/cerrar", new { }))) return;
         await CargarAsync();
     }
+
+    private async Task Anular(MovimientoCajaDto movimiento)
+    {
+        var motivo = await PedirMotivoAsync($"el movimiento «{movimiento.Concepto}»");
+        if (string.IsNullOrWhiteSpace(motivo)) return;
+        if (await HuboErrorAsync("No se pudo anular", await Operaciones.PostAsync($"api/caja/movimientos/{movimiento.Id_Cajas_Movimientos}/anular", new { motivo }))) return;
+        await CargarAsync();
+    }
+
+    private static string TextoEstado(MovimientoCajaDto movimiento) =>
+        movimiento.Estado == "Anulado"
+            ? $"Anulado por {movimiento.UsuarioAnulacion}: {movimiento.MotivoAnulacion}"
+            : "Vigente";
 }

@@ -1,0 +1,57 @@
+@page "/cancelaciones"
+@inherits PaginaOperativa
+<PageTitle>Cancelaciones | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">ADMINISTRACIÓN</p>
+        <h1>Cancelaciones</h1>
+        <p>Compras, ventas, lavados y movimientos manuales de caja anulados. No se borra ninguna operación.</p>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="cancelacion-desde">Desde</label>
+                <input id="cancelacion-desde" type="date" @bind="desde" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="campo-abm">
+                <label for="cancelacion-hasta">Hasta</label>
+                <input id="cancelacion-hasta" type="date" @bind="hasta" @bind:format="yyyy-MM-dd" />
+            </div>
+            <div class="campo-abm">
+                <label for="cancelacion-tipo">Tipo</label>
+                <select id="cancelacion-tipo" @bind="tipo">
+                    <option value="">Todos</option>
+                    <option>Compra</option>
+                    <option>Venta</option>
+                    <option>Lavado</option>
+                    <option>Movimiento de caja</option>
+                </select>
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Consultar">Consultar</button>
+        </div>
+        <TablaDatos Id="tabla-cancelaciones" Datos="anulaciones">
+            <thead><tr><th>Tipo</th><th>Referencia</th><th>Usuario</th><th>Fecha</th><th>Motivo</th></tr></thead>
+            <tbody>
+                @foreach (var anulacion in anulaciones)
+                {
+                    <tr>
+                        <td>@anulacion.Tipo</td>
+                        <td>@anulacion.Referencia</td>
+                        <td>@anulacion.Usuario</td>
+                        <td data-order="@anulacion.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(anulacion.Fecha)</td>
+                        <td>@anulacion.Motivo</td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

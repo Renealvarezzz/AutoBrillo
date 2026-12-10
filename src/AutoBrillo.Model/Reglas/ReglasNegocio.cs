@@ -62,6 +62,8 @@ public static class ReglasNegocio
 
     public const string IngresoCaja = "Ingreso";
     public const string EgresoCaja = "Egreso";
+    public const string MovimientoVigente = "Vigente";
+    public const string MovimientoAnulado = "Anulado";
     public const string CondicionContado = "Contado";
     public const string CondicionCredito = "Crédito";
     public const string VentaAnulada = "Anulada";
