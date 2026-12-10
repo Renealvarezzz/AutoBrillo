@@ -183,6 +183,7 @@ Los archivos de `supabase/migrations` se ejecutan en el SQL Editor de Supabase, 
 24. `20261209150100_redondear_comisiones_guaranies.sql` — deja las comisiones existentes en guaraníes enteros.
 25. `20261210180000_limite_credito_y_cliente_en_venta.sql` — `personas.LimiteCredito` y `ventas.Id_Personas`.
 26. `20261210180100_anular_movimientos_caja.sql` — anulación de un movimiento manual de caja, sin borrarlo.
+27. `20261210180200_crear_fosas.sql` — tabla `fosas` con 10 fosas, RLS, y el sector de lavados y reservas pasa a referenciarlas.
 
 `supabase/scripts/opcional_reconciliar_stock.sql` no es una migración. Es un script aparte para reconciliar stock si hiciera falta; no forma parte del orden anterior.
 

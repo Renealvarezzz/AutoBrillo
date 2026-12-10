@@ -148,7 +148,7 @@ public class Pbi011ReservasTests
         var raiz = Raiz();
         var pagina = File.ReadAllText(Path.Combine(raiz, "src", "AutoBrillo.Web", "Pages", "Reservas.razor"));
         var codigo = File.ReadAllText(Path.Combine(raiz, "src", "AutoBrillo.Web", "Pages", "Reservas.razor.cs"));
-        Assert.Contains("Sector", pagina);
+        Assert.Contains("Fosa", pagina);
         Assert.Contains("Estado", pagina);
         Assert.Contains("btn-group btn-group-sm", pagina);
         Assert.Contains("aria-label=\"Editar reserva\"", pagina);
@@ -220,6 +220,7 @@ public class Pbi011ReservasTests
             Id_Personas = ClienteId,
             Id_Vehiculos = VehiculoId,
             Sector = sector,
+            Id_Fosas = sector,
             Fecha = fecha
         };
 

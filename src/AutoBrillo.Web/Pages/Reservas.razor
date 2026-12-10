@@ -39,11 +39,12 @@ else
                 </select>
             </div>
             <div class="campo-abm">
-                <label for="reserva-sector">Sector</label>
-                <select id="reserva-sector" @bind="sector">
-                    @for (var i = 1; i <= 10; i++)
+                <label for="reserva-sector">Fosa</label>
+                <select id="reserva-sector" @bind="idFosa">
+                    <option value="0">Seleccionar...</option>
+                    @foreach (var fosa in fosas.Where(f => f.Activa || f.Id_Fosas == idFosa))
                     {
-                        <option value="@i">@i</option>
+                        <option value="@fosa.Id_Fosas">@fosa.Nombre</option>
                     }
                 </select>
             </div>
@@ -74,7 +75,7 @@ else
             <thead>
                 <tr>
                     <th>Hora</th>
-                    <th>Sector</th>
+                    <th>Fosa</th>
                     <th>Cliente</th>
                     <th>Vehículo</th>
                     <th>Estado</th>
@@ -86,7 +87,7 @@ else
                 {
                     <tr>
                         <td data-order="@reserva.Fecha.ToString("yyyyMMddHHmmss")">@Fecha(reserva.Fecha)</td>
-                        <td>@reserva.Sector</td>
+                        <td>@(string.IsNullOrWhiteSpace(reserva.Fosa) ? reserva.Sector.ToString() : reserva.Fosa)</td>
                         <td>@reserva.Cliente</td>
                         <td>@reserva.Vehiculo</td>
                         <td>@reserva.Estado</td>

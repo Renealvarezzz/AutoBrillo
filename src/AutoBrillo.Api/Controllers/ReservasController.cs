@@ -26,6 +26,8 @@ public class ReservasController(IRepositorioSprintTres repo) : ControllerBase
                 x.Reserva.Id_Vehiculos,
                 Vehiculo = x.Reserva.Vehiculo?.Patente ?? "",
                 x.Reserva.Sector,
+                x.Reserva.Id_Fosas,
+                Fosa = x.Reserva.Fosa?.Nombre ?? "",
                 x.Reserva.Fecha,
                 x.Reserva.Estado,
                 x.Id_Lavados
@@ -36,7 +38,7 @@ public class ReservasController(IRepositorioSprintTres repo) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Registrar(ReservaRequest r, CancellationToken ct)
     {
-        var reserva = new Reserva { Id_Personas = r.Id_Personas, Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Fecha = r.Fecha };
+        var reserva = new Reserva { Id_Personas = r.Id_Personas, Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Id_Fosas = r.Id_Fosas ?? 0, Fecha = r.Fecha };
         await repo.RegistrarReservaAsync(reserva, User.IdUsuario(), ct);
         return Ok(new { reserva.Id_Reservas, reserva.Estado });
     }
@@ -44,7 +46,7 @@ public class ReservasController(IRepositorioSprintTres repo) : ControllerBase
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Editar(int id, ReservaRequest r, CancellationToken ct)
     {
-        var entrada = new Reserva { Id_Personas = r.Id_Personas, Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Fecha = r.Fecha };
+        var entrada = new Reserva { Id_Personas = r.Id_Personas, Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Id_Fosas = r.Id_Fosas ?? 0, Fecha = r.Fecha };
         await repo.ActualizarReservaAsync(id, entrada, ct);
         return NoContent();
     }

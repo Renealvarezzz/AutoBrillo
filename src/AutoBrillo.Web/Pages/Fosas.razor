@@ -1,0 +1,55 @@
+@page "/fosas"
+@inherits PaginaOperativa
+<PageTitle>Fosas | AutoBrillo</PageTitle>
+@if (cargando)
+{
+    <p>Comprobando sesión...</p>
+}
+else if (!string.IsNullOrWhiteSpace(mensajeAcceso))
+{
+    <p role="alert">@mensajeAcceso</p>
+}
+else
+{
+    <div class="panel-abm">
+        <p class="etiqueta">ADMINISTRACIÓN</p>
+        <h1>Fosas</h1>
+        <p>Cada fosa tiene un número que no se repite. Desactivarla no borra los lavados ni las reservas ya hechos.</p>
+        <div class="grilla-campos">
+            <div class="campo-abm">
+                <label for="fosa-numero">Número</label>
+                <input id="fosa-numero" type="number" min="1" step="1" @bind="numero" disabled="@(idEdicion != 0)" />
+            </div>
+            <div class="campo-abm">
+                <label for="fosa-nombre">Nombre</label>
+                <input id="fosa-nombre" maxlength="80" @bind="nombre" />
+            </div>
+        </div>
+        <div class="acciones-formulario">
+            <button type="button" class="btn btn-primary" @onclick="Guardar">@(idEdicion == 0 ? "Agregar fosa" : "Guardar nombre")</button>
+            @if (idEdicion != 0)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="Cancelar">Cancelar</button>
+            }
+        </div>
+        <TablaDatos Id="tabla-fosas" Datos="fosas">
+            <thead><tr><th>Número</th><th>Nombre</th><th>Estado</th><th class="acciones-tabla">Acciones</th></tr></thead>
+            <tbody>
+                @foreach (var fosa in fosas)
+                {
+                    <tr>
+                        <td>@fosa.Numero</td>
+                        <td>@fosa.Nombre</td>
+                        <td>@(fosa.Activa ? "Activa" : "Desactivada")</td>
+                        <td class="acciones-tabla">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" aria-label="Editar fosa" @onclick="() => Editar(fosa)"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-sm @(fosa.Activa ? "btn-outline-warning" : "btn-outline-success")" title="@(fosa.Activa ? "Desactivar" : "Activar")" aria-label="@(fosa.Activa ? "Desactivar fosa" : "Activar fosa")" @onclick="() => CambiarEstado(fosa)"><i class="bi @(fosa.Activa ? "bi-slash-circle" : "bi-check-lg")" aria-hidden="true"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </TablaDatos>
+    </div>
+}

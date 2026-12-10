@@ -63,7 +63,7 @@ public sealed record ActividadPropia(List<Lavado> Lavados, List<Comision> Comisi
 public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo operativo) : IRepositorioSprintTres
 {
     public Task<List<Lavado>> ObtenerLavadosAsync(CancellationToken ct) => db.Lavados.AsNoTracking()
-        .Include(x => x.Vehiculo).ThenInclude(x => x!.Cliente).Include(x => x.Servicios).ThenInclude(x => x.Producto)
+        .Include(x => x.Fosa).Include(x => x.Vehiculo).ThenInclude(x => x!.Cliente).Include(x => x.Servicios).ThenInclude(x => x.Producto)
         .Include(x => x.Participantes).ThenInclude(x => x.Persona).Include(x => x.HistorialEstados).Include(x => x.UsuarioAnulacion).OrderByDescending(x => x.Fecha).ToListAsync(ct);
 
     public async Task<Lavado> RegistrarLavadoAsync(Lavado lavado, int usuario, CancellationToken ct)
@@ -71,7 +71,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         lavado.Fecha = ServicioOperativo.NormalizarFecha(lavado.Fecha);
         var vehiculo = await db.Vehiculos.Include(x => x.Cliente).FirstOrDefaultAsync(x => x.Id_Vehiculos == lavado.Id_Vehiculos && x.Activo && x.Cliente!.Activo, ct)
             ?? throw new ReglaNegocioException("Seleccioná un vehículo registrado y activo.");
-        if (lavado.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
+        await AsignarFosaAsync(lavado, ct);
         var empleados = lavado.Participantes.Select(x => x.Id_Personas).Distinct().ToList();
         var empleadosValidos = await db.Personas.CountAsync(p => empleados.Contains(p.Id_Personas) && p.Activo && p.Tipos.Any(t => t.Descripcion == "Funcionario"), ct);
         if (empleados.Count == 0 || empleadosValidos != empleados.Count)
@@ -102,6 +102,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         var lavado = await db.Lavados.Include(x => x.Servicios).Include(x => x.Participantes).FirstOrDefaultAsync(x => x.Id_Lavados == id, ct)
             ?? throw new ReglaNegocioException("Lavado no encontrado.");
         if (lavado.Estado != "Registrado") throw new ReglaNegocioException("Solo se pueden modificar lavados registrados.");
+        await AsignarFosaAsync(entrada, ct);
         var empleadosPrevios = entrada.Participantes.Select(x => x.Id_Personas).Distinct().ToList();
         if (await db.Ventas.AnyAsync(v => v.Id_Lavados == id && v.Estado != "Anulada", ct))
         {
@@ -122,7 +123,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         }
         var vehiculo = await db.Vehiculos.FirstOrDefaultAsync(x => x.Id_Vehiculos == entrada.Id_Vehiculos && x.Activo && x.Cliente!.Activo, ct)
             ?? throw new ReglaNegocioException("Seleccioná un vehículo registrado y activo.");
-        if (entrada.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
+        await AsignarFosaAsync(entrada, ct);
         var empleados = entrada.Participantes.Select(x => x.Id_Personas).Distinct().ToList();
         if (empleados.Count == 0 || await db.Personas.CountAsync(p => empleados.Contains(p.Id_Personas) && p.Activo && p.Tipos.Any(t => t.Descripcion == "Funcionario"), ct) != empleados.Count)
             throw new ReglaNegocioException("Seleccioná uno o más funcionarios activos.");
@@ -138,7 +139,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await AsegurarSectorLibreAsync(entrada.Sector, entrada.Fecha, id, entrada.Id_Reservas, entrada.Id_Vehiculos, ct);
         db.LavadosServicios.RemoveRange(lavado.Servicios); db.LavadosParticipantes.RemoveRange(lavado.Participantes);
-        lavado.Id_Vehiculos = entrada.Id_Vehiculos; lavado.Sector = entrada.Sector; lavado.Fecha = entrada.Fecha;
+        lavado.Id_Vehiculos = entrada.Id_Vehiculos; lavado.Sector = entrada.Sector; lavado.Id_Fosas = entrada.Id_Fosas; lavado.Fecha = entrada.Fecha;
         lavado.Id_Reservas = entrada.Id_Reservas;
         lavado.Servicios = entrada.Servicios; lavado.Participantes = entrada.Participantes;
         await db.SaveChangesAsync(ct);
@@ -725,7 +726,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
     {
         await ExpirarReservasAsync(ct);
         var ahora = ServicioOperativo.Ahora();
-        var consulta = db.Reservas.AsNoTracking().Include(x => x.Cliente).Include(x => x.Vehiculo).AsQueryable();
+        var consulta = db.Reservas.AsNoTracking().Include(x => x.Cliente).Include(x => x.Vehiculo).Include(x => x.Fosa).AsQueryable();
         if (fecha is not null || string.IsNullOrWhiteSpace(estado))
         {
             var dia = (fecha is null ? ahora : ServicioOperativo.NormalizarFecha(fecha.Value)).Date;
@@ -778,6 +779,7 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         reserva.Id_Personas = entrada.Id_Personas;
         reserva.Id_Vehiculos = entrada.Id_Vehiculos;
         reserva.Sector = entrada.Sector;
+        reserva.Id_Fosas = entrada.Id_Fosas;
         reserva.Fecha = entrada.Fecha;
         try
         {
@@ -817,10 +819,34 @@ public class RepositorioSprintTres(AutoBrilloDbContext db, ServicioOperativo ope
         if (cambio) await db.SaveChangesAsync(ct);
     }
 
+    private async Task AsignarFosaAsync(Lavado lavado, CancellationToken ct)
+    {
+        var fosa = await ExigirFosaActivaAsync(lavado.Id_Fosas, lavado.Sector, ct);
+        lavado.Id_Fosas = fosa.Id_Fosas;
+        lavado.Sector = fosa.Numero;
+    }
+
+    private async Task AsignarFosaAsync(Reserva reserva, CancellationToken ct)
+    {
+        var fosa = await ExigirFosaActivaAsync(reserva.Id_Fosas, reserva.Sector, ct);
+        reserva.Id_Fosas = fosa.Id_Fosas;
+        reserva.Sector = fosa.Numero;
+    }
+
+    private async Task<Fosa> ExigirFosaActivaAsync(int idFosa, int sector, CancellationToken ct)
+    {
+        var fosa = idFosa > 0
+            ? await db.Fosas.FirstOrDefaultAsync(f => f.Id_Fosas == idFosa, ct)
+            : await db.Fosas.FirstOrDefaultAsync(f => f.Numero == sector, ct);
+        if (fosa is null) throw new ReglaNegocioException("Seleccioná una fosa.");
+        if (!fosa.Activa) throw new ReglaNegocioException("Esa fosa está desactivada.");
+        return fosa;
+    }
+
     private async Task ValidarDatosReservaAsync(Reserva reserva, CancellationToken ct)
     {
         if (reserva.Fecha < ServicioOperativo.Ahora()) throw new ReglaNegocioException("No se puede reservar una fecha u hora que ya pasó.");
-        if (reserva.Sector is < 1 or > 10) throw new ReglaNegocioException("Seleccioná uno de los diez sectores.");
+        await AsignarFosaAsync(reserva, ct);
         var clienteOk = await db.Personas.AnyAsync(p => p.Id_Personas == reserva.Id_Personas && p.Activo && p.Tipos.Any(t => t.Descripcion == "Cliente"), ct);
         if (!clienteOk) throw new ReglaNegocioException("Seleccioná un cliente activo.");
         var vehiculo = await db.Vehiculos.FirstOrDefaultAsync(v => v.Id_Vehiculos == reserva.Id_Vehiculos && v.Activo, ct)

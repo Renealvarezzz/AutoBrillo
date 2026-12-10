@@ -18,7 +18,7 @@ Roles: Administrador (A), Supervisor (S), Caja (C), Stock (K), Funcionario (F).
 | Reporte de stock | sí | sí | | sí | |
 | Comisiones | sí | | | | |
 | Cancelaciones | sí | | | | |
-| Roles, Usuarios, Personas, Vehículos, Productos, Servicios | sí | | | | |
+| Roles, Usuarios, Personas, Vehículos, Fosas, Productos, Servicios | sí | | | | |
 | Inventario, Compras | sí | | | sí | |
 | Límite de crédito (en Personas) | sí | | | | |
 

@@ -25,6 +25,7 @@ public partial class AutoBrilloDbContext
     public DbSet<CajaMovimiento> CajasMovimientos => Set<CajaMovimiento>();
     public DbSet<Reserva> Reservas => Set<Reserva>();
     public DbSet<FaltanteStock> FaltantesStock => Set<FaltanteStock>();
+    public DbSet<Fosa> Fosas => Set<Fosa>();
 
     private static void ConfigurarOperaciones(ModelBuilder modelBuilder)
     {
@@ -96,7 +97,14 @@ public partial class AutoBrilloDbContext
         lavado.ToTable("lavados").HasKey(x => x.Id_Lavados);
         lavado.Property(x => x.Estado).HasMaxLength(20);
         lavado.Property(x => x.MotivoAnulacion).HasMaxLength(250);
+        var fosa = modelBuilder.Entity<Fosa>();
+        fosa.ToTable("fosas").HasKey(x => x.Id_Fosas);
+        fosa.Property(x => x.Nombre).HasMaxLength(80).IsRequired();
+        fosa.HasIndex(x => x.Numero).IsUnique();
+        fosa.HasData(Enumerable.Range(1, 10).Select(n => new Fosa { Id_Fosas = n, Numero = n, Nombre = $"Fosa {n}", Activa = true }));
+
         lavado.HasOne(x => x.Vehiculo).WithMany().HasForeignKey(x => x.Id_Vehiculos).OnDelete(DeleteBehavior.Restrict);
+        lavado.HasOne(x => x.Fosa).WithMany().HasForeignKey(x => x.Id_Fosas).OnDelete(DeleteBehavior.Restrict);
         lavado.HasOne(x => x.Reserva).WithMany().HasForeignKey(x => x.Id_Reservas).OnDelete(DeleteBehavior.SetNull);
         lavado.HasMany(x => x.Servicios).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
         lavado.HasMany(x => x.Participantes).WithOne().HasForeignKey(x => x.Id_Lavados).OnDelete(DeleteBehavior.Cascade);
@@ -177,6 +185,7 @@ public partial class AutoBrilloDbContext
         reserva.ToTable("reservas").HasKey(x => x.Id_Reservas);
         reserva.Property(x => x.Estado).HasMaxLength(20);
         reserva.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.Id_Personas).OnDelete(DeleteBehavior.Restrict);
+        reserva.HasOne(x => x.Fosa).WithMany().HasForeignKey(x => x.Id_Fosas).OnDelete(DeleteBehavior.Restrict);
         reserva.HasOne(x => x.Vehiculo).WithMany().HasForeignKey(x => x.Id_Vehiculos).OnDelete(DeleteBehavior.Restrict);
         reserva.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.Id_Usuarios).OnDelete(DeleteBehavior.Restrict);
 

@@ -41,6 +41,7 @@ builder.Services.AddScoped<IRepositorioCatalogos, RepositorioCatalogos>();
 builder.Services.AddScoped<IRepositorioVehiculos, RepositorioVehiculos>();
 builder.Services.AddScoped<IRepositorioServicios, RepositorioServicios>();
 builder.Services.AddScoped<IRepositorioSprintTres, RepositorioSprintTres>();
+builder.Services.AddScoped<IRepositorioFosas, RepositorioFosas>();
 builder.Services.AddSingleton<PasswordHasher>();
 builder.Services.AddControllers(opciones => opciones.Filters.Add<AutoBrillo.Api.Seguridad.FiltroReglasNegocio>())
     .ConfigureApiBehaviorOptions(opciones =>

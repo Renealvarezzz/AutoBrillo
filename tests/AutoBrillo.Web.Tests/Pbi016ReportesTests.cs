@@ -165,7 +165,7 @@ public class Pbi016ReportesTests
             Db.AddRange(usuario, cliente, shampoo, servicio, tipo);
             await Db.SaveChangesAsync();
             var vehiculo = new Vehiculo { Patente = "AAA111", Id_Personas = cliente.Id_Personas, Id_Tipos_Vehiculos = tipo.Id_Tipos_Vehiculos, Activo = true };
-            var lavado = new Lavado { Id_Vehiculos = 0, Sector = 1, Fecha = new DateTime(2026, 8, 3, 9, 0, 0), Estado = "Terminado", Id_Usuarios = usuario.Id_Usuarios };
+            var lavado = new Lavado { Id_Vehiculos = 0, Sector = 1, Id_Fosas = 1, Fecha = new DateTime(2026, 8, 3, 9, 0, 0), Estado = "Terminado", Id_Usuarios = usuario.Id_Usuarios };
             Db.Vehiculos.Add(vehiculo);
             await Db.SaveChangesAsync();
             lavado.Id_Vehiculos = vehiculo.Id_Vehiculos;

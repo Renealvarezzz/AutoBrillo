@@ -26,6 +26,10 @@ La estrategia está en `docs/estrategia-respaldo.md`. El simulacro de restauraci
 
 La matriz está en `docs/matriz-permisos.md`. Toda acción de controlador declara autenticación o es el login. Las pruebas pegan a las rutas sin token (401) y con roles que no corresponden (403).
 
+## Fosas (CA-11.8 a CA-11.10)
+
+Entró el arrastre: diez fosas, el administrador las nombra y las activa, y lavados y reservas apuntan a la fosa del mismo número. Una fosa desactivada no se ofrece. Ningún servicio quedó atado a una fosa.
+
 ## Interfaz (CA-17.7)
 
 La lista de verificación está en `docs/revision-interfaz-sprint5.md`.

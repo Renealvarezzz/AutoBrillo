@@ -9,6 +9,8 @@ public class Reserva
     public int Id_Vehiculos { get; set; }
     public Vehiculo? Vehiculo { get; set; }
     public int Sector { get; set; }
+    public int Id_Fosas { get; set; }
+    public Fosa? Fosa { get; set; }
     public DateTime Fecha { get; set; }
     public string Estado { get; set; } = "Pendiente";
     public int Id_Usuarios { get; set; }

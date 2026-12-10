@@ -8,7 +8,8 @@ public partial class Reservas
     private List<PersonaDto> clientes = [];
     private List<VehiculoDto> vehiculos = [];
     private List<ReservaDto> reservas = [];
-    private int idCliente, idVehiculo, sector = 1, idEdicion;
+    private List<FosaDto> fosas = [];
+    private int idCliente, idVehiculo, idFosa, idEdicion;
     private DateTime inicio;
     private DateTime dia;
     private bool horarioListo;
@@ -30,6 +31,7 @@ public partial class Reservas
     {
         clientes = (await Gestion.ObtenerPersonasAsync() ?? []).Where(x => x.Activo && x.Tipos.Contains("Cliente")).ToList();
         vehiculos = (await Operaciones.ObtenerAsync<List<VehiculoDto>>("api/vehiculos") ?? []).Where(x => x.Activo && x.ClienteActivo).ToList();
+        fosas = await Operaciones.ObtenerAsync<List<FosaDto>>("api/fosas") ?? [];
         await CargarAgendaAsync(null);
     }
 
@@ -62,7 +64,8 @@ public partial class Reservas
             return;
         }
 
-        var datos = new { id_Personas = idCliente, id_Vehiculos = idVehiculo, sector, fecha = inicio };
+        if (idFosa == 0) { await Alertas.MostrarErrorGeneralAsync("Revisá los datos", "Seleccioná una fosa."); return; }
+        var datos = new { id_Personas = idCliente, id_Vehiculos = idVehiculo, sector = 0, id_Fosas = idFosa, fecha = inicio };
         var error = idEdicion == 0
             ? await Operaciones.PostAsync("api/reservas", datos)
             : await Operaciones.PutAsync($"api/reservas/{idEdicion}", datos);
@@ -76,7 +79,7 @@ public partial class Reservas
         idEdicion = reserva.Id_Reservas;
         idCliente = reserva.Id_Personas;
         idVehiculo = reserva.Id_Vehiculos;
-        sector = reserva.Sector;
+        idFosa = reserva.Id_Fosas;
         inicio = reserva.Fecha;
         dia = reserva.Fecha.Date;
     }
@@ -86,7 +89,7 @@ public partial class Reservas
         idEdicion = 0;
         idCliente = 0;
         idVehiculo = 0;
-        sector = 1;
+        idFosa = 0;
     }
 
     private async Task Atender(ReservaDto reserva)

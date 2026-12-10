@@ -17,7 +17,7 @@ public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
         var conVenta = (await repo.ObtenerVentasAsync(ct)).Where(v => v.Estado != "Anulada" && v.Id_Lavados is int).Select(v => v.Id_Lavados!.Value).ToHashSet();
         return Ok(lavados.Select(x => new {
         x.Id_Lavados, x.Id_Vehiculos, Vehiculo = x.Vehiculo!.Patente, Cliente = x.Vehiculo.Cliente!.Nombre,
-        x.Sector, x.Fecha, x.FechaFinalizacion, x.Estado, x.MotivoAnulacion, UsuarioAnulacion = x.UsuarioAnulacion?.Nombre, x.Id_Reservas,
+        x.Sector, x.Id_Fosas, Fosa = x.Fosa?.Nombre ?? "", x.Fecha, x.FechaFinalizacion, x.Estado, x.MotivoAnulacion, UsuarioAnulacion = x.UsuarioAnulacion?.Nombre, x.Id_Reservas,
         Servicios = x.Servicios.Select(s => new { s.Id_Productos, Producto = s.Producto!.Descripcion, s.PrecioAplicado, s.EsAdicional }),
         Participantes = x.Participantes.Select(p => new { p.Id_Personas, Nombre = p.Persona!.Nombre }),
         HistorialEstados = x.HistorialEstados.OrderBy(h => h.Fecha).Select(h => new { h.Estado, h.Fecha, h.Id_Usuarios }),
@@ -29,7 +29,7 @@ public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
     [Authorize(Roles = RolesAutoBrillo.AdministracionCaja)]
     public async Task<IActionResult> RegistrarLavado(LavadoRequest r, CancellationToken ct)
     {
-        var x = new Lavado { Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Fecha = r.Fecha, Id_Reservas = r.Id_Reservas is > 0 ? r.Id_Reservas : null,
+        var x = new Lavado { Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Id_Fosas = r.Id_Fosas ?? 0, Fecha = r.Fecha, Id_Reservas = r.Id_Reservas is > 0 ? r.Id_Reservas : null,
             Servicios = (r.Id_Servicios ?? []).Select(id => new LavadoServicio { Id_Productos = id }).Concat((r.Id_Adicionales ?? []).Select(id => new LavadoServicio { Id_Productos = id, EsAdicional = true })).ToList(),
             Participantes = (r.Id_Participantes ?? []).Distinct().Select(id => new LavadoParticipante { Id_Personas = id }).ToList() };
         await repo.RegistrarLavadoAsync(x, User.IdUsuario(), ct); return Ok(new { x.Id_Lavados });
@@ -39,7 +39,7 @@ public class OperacionesController(IRepositorioSprintTres repo) : ControllerBase
     [Authorize(Roles = RolesAutoBrillo.Operacion)]
     public async Task<IActionResult> EditarLavado(int id, LavadoRequest r, CancellationToken ct)
     {
-        var x = new Lavado { Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Fecha = r.Fecha, Id_Reservas = r.Id_Reservas is > 0 ? r.Id_Reservas : null,
+        var x = new Lavado { Id_Vehiculos = r.Id_Vehiculos, Sector = r.Sector, Id_Fosas = r.Id_Fosas ?? 0, Fecha = r.Fecha, Id_Reservas = r.Id_Reservas is > 0 ? r.Id_Reservas : null,
             Servicios = (r.Id_Servicios ?? []).Select(i => new LavadoServicio { Id_Productos = i }).Concat((r.Id_Adicionales ?? []).Select(i => new LavadoServicio { Id_Productos = i, EsAdicional = true })).ToList(),
             Participantes = (r.Id_Participantes ?? []).Distinct().Select(i => new LavadoParticipante { Id_Personas = i }).ToList() };
         await repo.ActualizarLavadoAsync(id, x, ct); return NoContent();

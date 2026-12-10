@@ -7,6 +7,8 @@ public class Lavado : IOperacionAnulable
     public int Id_Vehiculos { get; set; }
     public Vehiculo? Vehiculo { get; set; }
     public int Sector { get; set; }
+    public int Id_Fosas { get; set; }
+    public Fosa? Fosa { get; set; }
     public DateTime Fecha { get; set; }
     public DateTime? FechaFinalizacion { get; set; }
     public string Estado { get; set; } = "Registrado";

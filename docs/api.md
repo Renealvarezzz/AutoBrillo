@@ -284,7 +284,7 @@ El historial queda en `precios_servicios`. La consulta de listado solo devuelve 
 }
 ```
 
-Un lavado en estado `Registrado` ocupa el sector durante una hora desde `fecha`. No se puede registrar otro lavado ni una reserva que pise esa hora. Si el sector tiene una reserva, el lavado solo entra cuando `id_Reservas` apunta a esa reserva y la reserva está `Atendida`.
+Un lavado en estado `Registrado` ocupa la fosa durante una hora desde `fecha`. La fosa se elige por `id_Fosas`; el número de sector queda igual al número de la fosa. No se puede registrar otro lavado ni una reserva que pise esa hora. Si el sector tiene una reserva, el lavado solo entra cuando `id_Reservas` apunta a esa reserva y la reserva está `Atendida`.
 
 ## Ventas y cobros
 

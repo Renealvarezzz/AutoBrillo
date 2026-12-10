@@ -7,7 +7,7 @@ else
 {
 <div class="panel-abm"><p class="etiqueta">OPERACIONES</p><h1>Ventas</h1>
 <div class="grilla-campos">
-<div class="campo-abm"><label>Lavado asociado (opcional)</label><select value="@idLavado" @onchange="CambiarLavado"><option value="0">Sin asociación</option>@foreach (var l in lavados.Where(LavadoDisponibleParaVenta)) { <option value="@l.Id_Lavados">#@l.Id_Lavados · @l.Vehiculo · sector @l.Sector · @l.Estado</option> }</select></div>
+<div class="campo-abm"><label>Lavado asociado (opcional)</label><select value="@idLavado" @onchange="CambiarLavado"><option value="0">Sin asociación</option>@foreach (var l in lavados.Where(LavadoDisponibleParaVenta)) { <option value="@l.Id_Lavados">#@l.Id_Lavados · @l.Vehiculo · @(string.IsNullOrWhiteSpace(l.Fosa) ? $"sector {l.Sector}" : l.Fosa) · @l.Estado</option> }</select></div>
 <div class="campo-abm"><label for="venta-condicion">Condición</label><select id="venta-condicion" @bind="condicion"><option>Contado</option><option>Crédito</option></select></div>
 @if (condicion == "Crédito")
 {

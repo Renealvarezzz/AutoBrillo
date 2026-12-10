@@ -2,7 +2,7 @@ namespace AutoBrillo.Web.Servicios;
 public class LavadoSprintDto
 {
     public int Id_Lavados { get; set; } public int Id_Vehiculos { get; set; } public string Vehiculo { get; set; } = ""; public string Cliente { get; set; } = "";
-    public int Sector { get; set; } public DateTime Fecha { get; set; } public string Estado { get; set; } = ""; public string? MotivoAnulacion { get; set; } public string? UsuarioAnulacion { get; set; } public bool TieneVentaActiva { get; set; } public int? Id_Reservas { get; set; }
+    public int Sector { get; set; } public int Id_Fosas { get; set; } public string Fosa { get; set; } = ""; public DateTime Fecha { get; set; } public string Estado { get; set; } = ""; public string? MotivoAnulacion { get; set; } public string? UsuarioAnulacion { get; set; } public bool TieneVentaActiva { get; set; } public int? Id_Reservas { get; set; }
     public List<ParticipanteSprintDto> Participantes { get; set; } = []; public List<ServicioLavadoSprintDto> Servicios { get; set; } = [];
 }
 public class ParticipanteSprintDto { public int Id_Personas { get; set; } public string Nombre { get; set; } = ""; }
@@ -89,6 +89,13 @@ public class MedioReporteDto
     public decimal Ingresos { get; set; }
     public decimal Egresos { get; set; }
 }
+public class FosaDto
+{
+    public int Id_Fosas { get; set; }
+    public int Numero { get; set; }
+    public string Nombre { get; set; } = "";
+    public bool Activa { get; set; }
+}
 public class AnulacionDto
 {
     public string Tipo { get; set; } = "";
@@ -127,6 +134,6 @@ public class VentaCreditoDto
 public class ReservaDto
 {
     public int Id_Reservas { get; set; } public int Id_Personas { get; set; } public string Cliente { get; set; } = "";
-    public int Id_Vehiculos { get; set; } public string Vehiculo { get; set; } = ""; public int Sector { get; set; }
+    public int Id_Vehiculos { get; set; } public string Vehiculo { get; set; } = ""; public int Sector { get; set; } public int Id_Fosas { get; set; } public string Fosa { get; set; } = "";
     public DateTime Fecha { get; set; } public string Estado { get; set; } = ""; public int? Id_Lavados { get; set; }
 }
