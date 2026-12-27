@@ -57,16 +57,16 @@ builder.Services.AddControllers(opciones => opciones.Filters.Add<AutoBrillo.Api.
         };
     });
 
-// CORS define qué sitio web puede llamar a la API desde un navegador.
-// En producción WEB_ORIGIN contiene la URL pública de la web de Vercel.
-var origenWeb = builder.Configuration["WEB_ORIGIN"];
+// CORS define qué sitios web pueden llamar a la API desde un navegador.
+// WEB_ORIGIN admite un origen o varios, separados por coma o punto y coma.
+var origenesWeb = OrigenesCors.Parsear(builder.Configuration["WEB_ORIGIN"]);
 builder.Services.AddCors(options => options.AddPolicy("Web", policy =>
 {
     policy.AllowAnyHeader().AllowAnyMethod();
-    if (string.IsNullOrWhiteSpace(origenWeb))
+    if (origenesWeb.Length == 0)
         policy.AllowAnyOrigin(); // Solo sirve para facilitar pruebas locales.
     else
-        policy.WithOrigins(origenWeb);
+        policy.WithOrigins(origenesWeb);
 }));
 
 // Configura cómo ASP.NET Core valida los tokens JWT que llegan en Authorization: Bearer TOKEN.
