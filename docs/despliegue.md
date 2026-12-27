@@ -63,7 +63,7 @@ Nombres que lee `src/AutoBrillo.Api/Program.cs`. La plantilla sin secretos es [`
 | `JWT_SECRET` | Clave para firmar los JWT. |
 | `JWT_ISSUER` | Emisor. Valor habitual: `AutoBrillo.Api`. |
 | `JWT_AUDIENCE` | Audiencia. Valor habitual: `AutoBrillo.Web`. |
-| `WEB_ORIGIN` | Origen CORS. En producción: `https://autobrillo-lemon.vercel.app`. |
+| `WEB_ORIGIN` | Orígenes CORS. Uno o varios, separados por coma o punto y coma. En producción: `https://autobrillo.tech`, `https://www.autobrillo.tech` y `https://autobrillo-lemon.vercel.app`. |
 | `PORT` | Puerto interno. En Docker es `8080`. |
 
 Ejemplo de forma, sin valores reales:
@@ -73,7 +73,7 @@ CONNECTION_STRING=Host=aws-1-sa-east-1.pooler.supabase.com;Port=5432;Database=po
 JWT_SECRET=REEMPLAZAR_CLAVE_LARGA_PRIVADA
 JWT_ISSUER=AutoBrillo.Api
 JWT_AUDIENCE=AutoBrillo.Web
-WEB_ORIGIN=https://autobrillo-lemon.vercel.app
+WEB_ORIGIN=https://autobrillo.tech,https://www.autobrillo.tech,https://autobrillo-lemon.vercel.app
 PORT=8080
 ```
 
@@ -119,5 +119,5 @@ Un cambio de nombre de `Dockerfile.api` obliga a este redespliegue: Compose cons
 
 - No subir `.env.production`, tokens, contraseñas ni cadenas con clave.
 - Antes de publicar, `dotnet build AutoBrillo.slnx` y `dotnet test AutoBrillo.slnx`.
-- `WEB_ORIGIN` debe ser la URL pública de Vercel, sin barra final.
+- `WEB_ORIGIN` debe listar cada URL pública de la web, sin barra final. Se admite un origen o varios separados por coma o punto y coma.
 - Aplicar en el SQL Editor cualquier migración nueva antes de levantar la API que la usa.

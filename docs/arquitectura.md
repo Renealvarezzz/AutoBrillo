@@ -46,7 +46,7 @@ La cadena de conexión entra por la variable `CONNECTION_STRING`. En producción
 
 ### AutoBrillo.Api
 
-ASP.NET Core sobre .NET 10. Expone JSON, firma y valida JWT, aplica CORS con `WEB_ORIGIN` y registra los repositorios en `Program.cs`.
+ASP.NET Core sobre .NET 10. Expone JSON, firma y valida JWT, aplica CORS con `WEB_ORIGIN` (uno o varios orígenes) y registra los repositorios en `Program.cs`.
 
 Roles usados por la API:
 

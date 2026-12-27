@@ -196,7 +196,7 @@ BCrypt guarda un hash, no la contraseña. El JWT evita enviar la contraseña en 
 
 **¿Qué hace CORS?**
 
-`WEB_ORIGIN` indica el sitio que puede llamar a la API desde el navegador. En producción es la URL de Vercel.
+`WEB_ORIGIN` indica los sitios que pueden llamar a la API desde el navegador. Admite un origen o varios separados por coma o punto y coma. En producción son `https://autobrillo.tech`, `https://www.autobrillo.tech` y `https://autobrillo-lemon.vercel.app`.
 
 **¿Dónde están las pruebas?**
 
